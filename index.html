@@ -160,7 +160,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <body>
 <div class="stage">
   <div class="status-bar">
-    <p id="info" aria-live="polite">Pick a color, then click or drag on the garden. Hover or tap a sprout to inspect.</p>
+    <p id="info" aria-live="polite">8-way parent breeding · 4-way orthogonal spawns · clones &amp; hybrids enabled.</p>
     <strong id="coverage">0 / 48 recipes</strong>
   </div>
   <div id="board" role="grid" aria-label="15 by 17 flower garden"></div>
@@ -198,7 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <h2>✦ Hybrid recipes</h2>
     <span class="badge" id="recipeCount">0/0</span>
   </div>
-  <p class="hint">Tap <strong>+</strong> to plant a parent pair you own in an open 2×3 bed.</p>
+  <p class="hint">Parents breed diagonally too; spawns only land orthogonally.</p>
   <div id="recipes" class="recipe-list"></div>
 
   <div class="footer-actions">
@@ -249,7 +249,6 @@ const BF=[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12];
 const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
 
 let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
-// Owned inventory stored as "species-color" strings
 let owned=new Set();
 F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)owned.add(`${s}-${c}`);}));
 
@@ -259,7 +258,27 @@ function flower(s,c){
   return `<svg viewBox="0 0 50 50"><g fill="${C[f.c[c]]}" stroke="#4a3b2a" stroke-width=".9">${h}<circle cx="25" cy="25" r="6" fill="${s==3?"#8a4b22":"#f2b632"}"/></g></svg>`;
 }
 const sprout='<svg viewBox="0 0 50 50"><path d="M25 38V26C13 30 11 18 13 17c9-1 13 3 12 9 0-7 5-11 13-10 1 7-4 13-13 10" fill="#8fce4e" stroke="#35682a" stroke-width="2.5"/></svg>';
-const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(j=>j>=0&&j<N);
+
+// 4-way orthogonal neighbors (for offspring spawning only)
+function ortho(i){
+  const x=i%W,y=(i/W)|0,out=[];
+  if(x>0)out.push(i-1);
+  if(x<W-1)out.push(i+1);
+  if(y>0)out.push(i-W);
+  if(y<H-1)out.push(i+W);
+  return out;
+}
+
+// 8-way neighbors including diagonals (for parent breeding pairs)
+function adj8(i){
+  const x=i%W,y=(i/W)|0,out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&nx<W&&ny>=0&&ny<H)out.push(ny*W+nx);
+  }
+  return out;
+}
 
 function hasOwned(s,c){return owned.has(`${s}-${c}`);}
 
@@ -267,16 +286,36 @@ function analyse(){
   const map={},found=new Set();
   for(let i=0;i<N;i++){
     if(!g[i])continue;
-    for(const j of near(i)){
-      if(j<i||!g[j]||g[j][0]!=g[i][0])continue;
+    for(const j of adj8(i)){
+      if(j<=i||!g[j]||g[j][0]!==g[i][0])continue;
       const s=g[i][0],a=g[i][1],b=g[j][1];
+      const spawnTiles=[...new Set([...ortho(i),...ortho(j)])].filter(e=>!g[e]);
+      if(!spawnTiles.length)continue;
+
+      // Hybrid recipes matching (a,b) in either order
+      let matchedRecipe=false;
       F[s].r.forEach(([x,y,z],k)=>{
-        if(!((a==x&&b==y)||(a==y&&b==x)))return;
-        for(const e of [...near(i),...near(j)])if(!g[e]){
-          found.add(s+"-"+k);
-          (map[e]=map[e]||new Set()).add(F[s].c[z]+" "+F[s].n);
+        if((a===x&&b===y)||(a===y&&b===x)){
+          matchedRecipe=true;
+          found.add(`${s}-${k}`);
+          for(const e of spawnTiles){
+            (map[e]=map[e]||new Set()).add(`${F[s].c[z]} ${F[s].n}`);
+          }
         }
       });
+
+      // Same-color or matching-parent self-clone option
+      if(a===b){
+        for(const e of spawnTiles){
+          (map[e]=map[e]||new Set()).add(`${F[s].c[a]} ${F[s].n} (clone)`);
+        }
+      }else if(!matchedRecipe){
+        // Allow either parent color as a possible self-outcome when no hybrid recipe matches
+        for(const e of spawnTiles){
+          (map[e]=map[e]||new Set()).add(`${F[s].c[a]} ${F[s].n} (self)`);
+          (map[e]=map[e]||new Set()).add(`${F[s].c[b]} ${F[s].n} (self)`);
+        }
+      }
     }
   }
   return{at:map,found};
@@ -305,9 +344,6 @@ function buildOptimizedLayout(){
     usedKeys.add(pairKey);
 
     const r0=(bed/4|0)*3, c0=(bed%4)*4;
-    // Orthogonal 2x3 pattern:
-    // [a][b][a]
-    // [b][a][b]  -> keeps open-edge feel if user erases center, or full adjacency
     const pat=[[cand.a,cand.b,cand.a],[cand.b,cand.a,cand.b]];
     for(let y=0;y<2;y++)for(let x=0;x<3;x++){
       g[(r0+y)*W+(c0+x)]=[cand.s,pat[y][x]];
@@ -334,7 +370,7 @@ function renderRecipes(){
   const f=F[speciesIdx];
   let covered=0;
   $("recipes").innerHTML=f.r.map(([a,b,out],k)=>{
-    const isCovered=foundSet.has(speciesIdx+"-"+k);
+    const isCovered=foundSet.has(`${speciesIdx}-${k}`);
     const canBreed=hasOwned(speciesIdx,a)&&hasOwned(speciesIdx,b);
     if(isCovered)covered++;
     const status=isCovered?" · Active":canBreed?" · Ready":" · Missing parent";
