@@ -43,7 +43,7 @@ body{
 .status-bar strong{color:var(--ink)}
 
 aside{
-  width:340px;max-width:100%;background:var(--paper);border:1px solid var(--line);
+  width:348px;max-width:100%;background:var(--paper);border:1px solid var(--line);
   border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;
   box-shadow:0 10px 28px rgba(0,0,0,.08)
 }
@@ -53,6 +53,13 @@ aside{
   padding:9px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
 }
 .seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+
+.inv-btn{
+  width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));
+  border-radius:12px;padding:9px 12px;font:700 13px/1.2 inherit;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between
+}
+.inv-btn:hover{background:var(--accent);color:#fff}
 
 .picker-wrap{position:relative}
 .picker-btn{
@@ -101,21 +108,23 @@ aside{
 .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700}
 .hint{margin:0;font-size:12px;color:var(--muted)}
 
-.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:270px;overflow:auto;padding-right:2px}
+.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:260px;overflow:auto;padding-right:2px}
 .recipe-row{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px
 }
+.recipe-row.covered{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.recipe-row.locked{opacity:.65}
 .recipe-meta{display:flex;align-items:center;gap:10px;min-width:0}
 .recipe-meta svg{width:34px;height:34px;flex:none}
 .recipe-title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recipe-sub{font-size:11.5px;color:var(--muted)}
-.recipe-row.covered{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
 .add-btn{
   width:30px;height:30px;border-radius:999px;border:0;background:var(--accent-soft);
   color:var(--accent);font:700 18px/1 inherit;cursor:pointer;flex:none
 }
-.add-btn:hover{background:var(--accent);color:#fff}
+.add-btn:hover:not(:disabled){background:var(--accent);color:#fff}
+.add-btn:disabled{opacity:.35;cursor:not-allowed}
 
 .footer-actions{display:flex;gap:8px;flex-wrap:wrap}
 .ghost-btn{
@@ -123,6 +132,29 @@ aside{
   padding:7px 10px;color:var(--muted);font:600 12px/1 inherit;cursor:pointer
 }
 .ghost-btn:hover{color:var(--ink);border-color:var(--accent)}
+
+dialog{
+  width:min(760px,94vw);max-height:86vh;border:1px solid var(--line);border-radius:18px;
+  background:var(--paper);color:var(--ink);padding:0;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)
+}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-head,.dlg-foot{
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
+  padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)
+}
+.dlg-foot{border-top:1px solid var(--line);border-bottom:0}
+.dlg-body{padding:14px 16px;overflow:auto;max-height:62vh;display:flex;flex-direction:column;gap:12px}
+.species-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.species-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700}
+.inv-colors{display:flex;flex-wrap:wrap;gap:6px}
+.inv-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);font-size:12px;cursor:pointer;user-select:none
+}
+.inv-chip input{accent-color:var(--accent);margin:0}
+.primary-btn{
+  background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 14px;font:700 13px/1 inherit;cursor:pointer
+}
 </style>
 </head>
 <body>
@@ -139,6 +171,11 @@ aside{
     <button id="modeCustom" aria-pressed="true">✎ Custom</button>
     <button id="modeOpt" aria-pressed="false">✦ Optimized</button>
   </div>
+
+  <button id="openInv" class="inv-btn" type="button">
+    <span>❀ My owned flowers</span>
+    <span id="invSummary">0 selected</span>
+  </button>
 
   <div class="picker-wrap">
     <button id="pickerBtn" class="picker-btn" type="button" aria-expanded="false" aria-controls="speciesMenu">
@@ -161,14 +198,33 @@ aside{
     <h2>✦ Hybrid recipes</h2>
     <span class="badge" id="recipeCount">0/0</span>
   </div>
-  <p class="hint">Tap <strong>+</strong> to plant a parent pair in an open 2×3 bed.</p>
+  <p class="hint">Tap <strong>+</strong> to plant a parent pair you own in an open 2×3 bed.</p>
   <div id="recipes" class="recipe-list"></div>
 
   <div class="footer-actions">
-    <button id="reset" class="ghost-btn" type="button">Load my 24 beds</button>
+    <button id="reset" class="ghost-btn" type="button">Preset 24 beds</button>
     <button id="clear" class="ghost-btn" type="button">Clear all</button>
   </div>
 </aside>
+
+<dialog id="invDialog">
+  <div class="dlg-head">
+    <strong>Select the flowers you have</strong>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="ghost-btn" id="invAll">All</button>
+      <button type="button" class="ghost-btn" id="invBase">Base 3 per type</button>
+      <button type="button" class="ghost-btn" id="invClear">None</button>
+    </div>
+  </div>
+  <div class="dlg-body" id="invBody"></div>
+  <div class="dlg-foot">
+    <span class="hint">Used to build layouts in <strong>Optimized</strong> mode and lock unowned recipes.</span>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="ghost-btn" id="invClose">Close</button>
+      <button type="button" class="primary-btn" id="invGenerate">Generate layout</button>
+    </div>
+  </div>
+</dialog>
 
 <script>
 const C={Teal:"#2bb3a8",White:"#fbf7ee",Yellow:"#ffd21f",Lime:"#a8e03a","Pastel Pink":"#ffc2d4",Violet:"#8052d9",Pink:"#ff7fae",Blue:"#3f7fe0",Mauve:"#b77ab0",Cream:"#ffeab0","Black Velvet":"#3a1830","Golden Yellow":"#f4a300",Green:"#57a83c",Red:"#e8413c",Tangerine:"#ff8a1f",Purple:"#9b4fc4",Russet:"#a5482a",Blush:"#f3928f",Sunset:"#ff6a45",Orange:"#ff9a26",Canary:"#fff04a","Sky Blue":"#8fd0ff",Frostwhite:"#dff6ff",Fuchsia:"#d9269a",Alpenglow:"#ff7d8e",Amberglow:"#e99510",Amethyst:"#8f63d2","Blue Ice":"#bfe6f5","Baby Blue":"#a9cbf5",Primrose:"#f6ee8c",Twilight:"#4d4a9e",Dusty:"#b39aa5",Nightstar:"#232a63",Saffron:"#f7b21c","Jade Gold":"#b9c94a",Champagne:"#efd9b0",Coral:"#ff7760","Rose Pink":"#f0528c",Starlace:"#cdb8ff"};
@@ -193,6 +249,9 @@ const BF=[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12];
 const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
 
 let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
+// Owned inventory stored as "species-color" strings
+let owned=new Set();
+F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)owned.add(`${s}-${c}`);}));
 
 function flower(s,c){
   const f=F[s];let h="";
@@ -201,6 +260,8 @@ function flower(s,c){
 }
 const sprout='<svg viewBox="0 0 50 50"><path d="M25 38V26C13 30 11 18 13 17c9-1 13 3 12 9 0-7 5-11 13-10 1 7-4 13-13 10" fill="#8fce4e" stroke="#35682a" stroke-width="2.5"/></svg>';
 const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(j=>j>=0&&j<N);
+
+function hasOwned(s,c){return owned.has(`${s}-${c}`);}
 
 function analyse(){
   const map={},found=new Set();
@@ -221,6 +282,43 @@ function analyse(){
   return{at:map,found};
 }
 
+function buildOptimizedLayout(){
+  g=Array(N).fill(null);
+  const candidates=[];
+  F.forEach((f,s)=>{
+    f.r.forEach(([a,b,out],k)=>{
+      if(!hasOwned(s,a)||!hasOwned(s,b))return;
+      const unlocksTarget=!hasOwned(s,out);
+      const feedsLater=f.r.some(([x,y])=>x===out||y===out);
+      const score=(unlocksTarget?10:2)+(feedsLater?5:0)+(a===b?-1:1);
+      candidates.push({s,a,b,out,k,score});
+    });
+  });
+  candidates.sort((x,y)=>y.score-x.score);
+
+  const usedKeys=new Set();
+  let bed=0;
+  for(const cand of candidates){
+    if(bed>=24)break;
+    const pairKey=`${cand.s}:${Math.min(cand.a,cand.b)}-${Math.max(cand.a,cand.b)}`;
+    if(usedKeys.has(pairKey))continue;
+    usedKeys.add(pairKey);
+
+    const r0=(bed/4|0)*3, c0=(bed%4)*4;
+    // Orthogonal 2x3 pattern:
+    // [a][b][a]
+    // [b][a][b]  -> keeps open-edge feel if user erases center, or full adjacency
+    const pat=[[cand.a,cand.b,cand.a],[cand.b,cand.a,cand.b]];
+    for(let y=0;y<2;y++)for(let x=0;x<3;x++){
+      g[(r0+y)*W+(c0+x)]=[cand.s,pat[y][x]];
+    }
+    bed++;
+  }
+  $("info").textContent=candidates.length
+    ?`Generated ${bed} beds from ${candidates.length} unlocked recipes in your inventory.`
+    :"No recipes match your owned flowers yet—select more flowers in My owned flowers.";
+}
+
 function renderPicker(){
   const f=F[speciesIdx];
   $("pickerCurrent").innerHTML=`${flower(speciesIdx,colorIdx)}<span>${f.n}</span>`;
@@ -237,19 +335,42 @@ function renderRecipes(){
   let covered=0;
   $("recipes").innerHTML=f.r.map(([a,b,out],k)=>{
     const isCovered=foundSet.has(speciesIdx+"-"+k);
+    const canBreed=hasOwned(speciesIdx,a)&&hasOwned(speciesIdx,b);
     if(isCovered)covered++;
-    return `<div class="recipe-row ${isCovered?"covered":""}">
+    const status=isCovered?" · Active":canBreed?" · Ready":" · Missing parent";
+    return `<div class="recipe-row ${isCovered?"covered":""} ${canBreed?"":"locked"}">
       <div class="recipe-meta">
         ${flower(speciesIdx,out)}
         <div>
           <div class="recipe-title">${f.c[out]}</div>
-          <div class="recipe-sub">${f.c[a]} × ${f.c[b]}${isCovered?" · Active":""}</div>
+          <div class="recipe-sub">${f.c[a]} × ${f.c[b]}${status}</div>
         </div>
       </div>
-      <button type="button" class="add-btn" title="Plant ${f.c[a]} and ${f.c[b]}" data-a="${a}" data-b="${b}">+</button>
+      <button type="button" class="add-btn" ${canBreed?"":"disabled"} title="Plant ${f.c[a]} and ${f.c[b]}" data-a="${a}" data-b="${b}">+</button>
     </div>`;
   }).join("");
   $("recipeCount").textContent=`${covered}/${f.r.length}`;
+}
+
+function updateInventorySummary(){
+  const totalColors=F.reduce((acc,f)=>acc+f.c.length,0);
+  $("invSummary").textContent=`${owned.size}/${totalColors} owned`;
+}
+
+function renderInventoryDialog(){
+  $("invBody").innerHTML=F.map((fl,s)=>`
+    <div class="species-card">
+      <div class="species-card-head">
+        <span>${fl.n}</span>
+        <button type="button" class="ghost-btn" style="flex:0" data-toggle-species="${s}">Toggle all</button>
+      </div>
+      <div class="inv-colors">
+        ${fl.c.map((name,c)=>{
+          const key=`${s}-${c}`;
+          return `<label class="inv-chip"><input type="checkbox" data-key="${key}" ${owned.has(key)?"checked":""}>${name}</label>`;
+        }).join("")}
+      </div>
+    </div>`).join("");
 }
 
 function updateTotalCoverage(){
@@ -278,31 +399,33 @@ function draw(){
   });
   renderRecipes();
   updateTotalCoverage();
-  try{localStorage.setItem("flowerPlan",JSON.stringify(g))}catch(e){}
+  updateInventorySummary();
+  try{
+    localStorage.setItem("flowerPlan",JSON.stringify(g));
+    localStorage.setItem("flowerOwned",JSON.stringify([...owned]));
+  }catch(e){}
 }
 
-function loadPlan(){
+function loadPreset(){
   g=Array(N).fill(null);
   PLAN.forEach((p,n)=>p.split("/").forEach((row,y)=>[...row].forEach((c,x)=>{g[((n/4|0)*3+y)*W+(n%4)*4+x]=[BF[n],+c]})));
 }
 
 function plantPair(a,b){
-  for(let bed=0;bed<PLAN.length;bed++){
+  for(let bed=0;bed<24;bed++){
     const r0=(bed/4|0)*3, c0=(bed%4)*4;
     const coords=[];
     for(let y=0;y<2;y++)for(let x=0;x<3;x++)coords.push((r0+y)*W+(c0+x));
     if(coords.every(idx=>!g[idx])){
-      g[coords[0]]=[speciesIdx,a];
-      g[coords[1]]=[speciesIdx,b];
-      g[coords[3]]=[speciesIdx,b];
-      g[coords[4]]=[speciesIdx,a];
+      g[coords[0]]=[speciesIdx,a]; g[coords[1]]=[speciesIdx,b]; g[coords[2]]=[speciesIdx,a];
+      g[coords[3]]=[speciesIdx,b]; g[coords[4]]=[speciesIdx,a]; g[coords[5]]=[speciesIdx,b];
       inspected=coords[0];
       $("info").textContent=`Planted ${F[speciesIdx].c[a]} & ${F[speciesIdx].c[b]} in bed ${bed+1}.`;
       draw();
       return;
     }
   }
-  $("info").textContent="No completely empty 2×3 bed left—clear a bed first or paint manually.";
+  $("info").textContent="No empty 2×3 bed left—clear a bed first or paint manually.";
 }
 
 $("pickerBtn").onclick=()=>{
@@ -334,57 +457,69 @@ $("sw").onclick=e=>{
 };
 
 $("toolSelect").onclick=()=>{
-  eraseMode=false;
-  $("toolSelect").setAttribute("aria-pressed","true");
-  $("toolErase").setAttribute("aria-pressed","false");
-  renderSwatches();
+  eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();
 };
 $("toolErase").onclick=()=>{
-  eraseMode=true;
-  $("toolSelect").setAttribute("aria-pressed","false");
-  $("toolErase").setAttribute("aria-pressed","true");
-  renderSwatches();
+  eraseMode=true;$("toolSelect").setAttribute("aria-pressed","false");$("toolErase").setAttribute("aria-pressed","true");renderSwatches();
 };
 
 $("modeCustom").onclick=()=>{
-  $("modeCustom").setAttribute("aria-pressed","true");
-  $("modeOpt").setAttribute("aria-pressed","false");
+  $("modeCustom").setAttribute("aria-pressed","true");$("modeOpt").setAttribute("aria-pressed","false");
 };
 $("modeOpt").onclick=()=>{
-  $("modeOpt").setAttribute("aria-pressed","true");
-  $("modeCustom").setAttribute("aria-pressed","false");
-  loadPlan();draw();
+  $("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");
+  buildOptimizedLayout();draw();
 };
 
-$("recipes").onclick=e=>{
-  const btn=e.target.closest("button.add-btn");if(!btn)return;
-  plantPair(+btn.dataset.a,+btn.dataset.b);
+$("openInv").onclick=()=>{renderInventoryDialog();$("invDialog").showModal();};
+$("invClose").onclick=()=>$("invDialog").close();
+$("invAll").onclick=()=>{
+  owned.clear();F.forEach((fl,s)=>fl.c.forEach((_,c)=>owned.add(`${s}-${c}`)));renderInventoryDialog();
+};
+$("invBase").onclick=()=>{
+  owned.clear();F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)owned.add(`${s}-${c}`);}));renderInventoryDialog();
+};
+$("invClear").onclick=()=>{owned.clear();renderInventoryDialog();};
+$("invBody").onclick=e=>{
+  const tBtn=e.target.closest("button[data-toggle-species]");
+  if(tBtn){
+    const s=+tBtn.dataset.toggleSpecies;
+    const keys=F[s].c.map((_,c)=>`${s}-${c}`);
+    const allHave=keys.every(k=>owned.has(k));
+    keys.forEach(k=>allHave?owned.delete(k):owned.add(k));
+    renderInventoryDialog();
+    return;
+  }
+  const cb=e.target.closest("input[type=checkbox][data-key]");
+  if(cb){cb.checked?owned.add(cb.dataset.key):owned.delete(cb.dataset.key);}
+};
+$("invGenerate").onclick=()=>{
+  $("invDialog").close();
+  $("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");
+  buildOptimizedLayout();draw();
 };
 
 let painting=false;
 function paintCell(cell){
-  const i=+cell.dataset.i;
-  inspected=i;
+  const i=+cell.dataset.i;inspected=i;
   if(!g[i]&&at[i])$("info").textContent=cell.title;
   g[i]=eraseMode?null:[speciesIdx,colorIdx];
   draw();
 }
-$("board").onpointerdown=e=>{
-  const cell=e.target.closest(".c");if(!cell||e.button)return;
-  painting=true;paintCell(cell);
-};
-$("board").onpointerover=e=>{
-  const cell=e.target.closest(".c");if(!cell)return;
-  if(painting)paintCell(cell);
-  else $("info").textContent=cell.title;
-};
+$("board").onpointerdown=e=>{const cell=e.target.closest(".c");if(!cell||e.button)return;painting=true;paintCell(cell);};
+$("board").onpointerover=e=>{const cell=e.target.closest(".c");if(!cell)return;if(painting)paintCell(cell);else $("info").textContent=cell.title;};
 addEventListener("pointerup",()=>painting=false);
 
-$("reset").onclick=()=>{loadPlan();draw();};
+$("reset").onclick=()=>{loadPreset();draw();};
 $("clear").onclick=()=>{g=Array(N).fill(null);inspected=null;draw();};
 
-loadPlan();
-try{const saved=JSON.parse(localStorage.getItem("flowerPlan"));if(Array.isArray(saved)&&saved.length===N)g=saved;}catch(e){}
+loadPreset();
+try{
+  const saved=JSON.parse(localStorage.getItem("flowerPlan"));
+  if(Array.isArray(saved)&&saved.length===N)g=saved;
+  const savedOwned=JSON.parse(localStorage.getItem("flowerOwned"));
+  if(Array.isArray(savedOwned))owned=new Set(savedOwned);
+}catch(e){}
 renderPicker();renderSwatches();draw();
 </script>
 </body>
