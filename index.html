@@ -28,7 +28,7 @@ body{
   --t:max(21px,min(calc((100vw - 410px)/15),calc((100vh - 96px)/17)));
   display:grid;grid-template-columns:repeat(15,var(--t));grid-auto-rows:var(--t);
   border:5px solid var(--edge);border-radius:16px;overflow:hidden;user-select:none;
-  box-shadow:0 8px 24px rgba(0,0,0,.08)
+  touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.08)
 }
 @media(max-width:780px){#board{--t:calc((100vw - 38px)/15)}}
 .c{background:var(--a);cursor:pointer;display:grid;place-items:center;padding:0;border:0;position:relative}
@@ -55,7 +55,7 @@ aside{
 .seg button[aria-pressed=true]{background:var(--accent);color:#fff}
 
 .inv-btn{
-  width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));
+  width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line);
   border-radius:12px;padding:9px 12px;font:700 13px/1.2 inherit;cursor:pointer;
   display:flex;align-items:center;justify-content:space-between
 }
@@ -70,7 +70,7 @@ aside{
 .picker-btn .left{display:flex;align-items:center;gap:10px}
 .picker-btn svg{width:28px;height:28px;flex:none}
 .menu{
-  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;
+  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;
   background:var(--paper);border:1px solid var(--line);border-radius:12px;
   max-height:260px;overflow:auto;padding:4px;box-shadow:0 12px 28px rgba(0,0,0,.16);display:none
 }
@@ -114,7 +114,7 @@ aside{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px
 }
-.recipe-row.covered{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.recipe-row.covered{border-color:var(--accent)}
 .recipe-row.locked{opacity:.65}
 .recipe-meta{display:flex;align-items:center;gap:10px;min-width:0}
 .recipe-meta svg{width:34px;height:34px;flex:none}
@@ -134,19 +134,24 @@ aside{
 }
 .ghost-btn:hover{color:var(--ink);border-color:var(--accent)}
 
-dialog{
-  width:min(780px,94vw);max-height:86vh;border:1px solid var(--line);border-radius:18px;
-  background:var(--paper);color:var(--ink);padding:0;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.35)
+.overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.5);
+  display:none;align-items:center;justify-content:center;padding:16px
 }
-dialog::backdrop{background:rgba(0,0,0,.45)}
+.overlay.open{display:flex}
+.modal-card{
+  width:min(780px,100%);max-height:86vh;border:1px solid var(--line);border-radius:18px;
+  background:var(--paper);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 20px 50px rgba(0,0,0,.35)
+}
 .dlg-head,.dlg-foot{
   display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
   padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)
 }
 .dlg-foot{border-top:1px solid var(--line);border-bottom:0}
-.dlg-body{padding:14px 16px;overflow:auto;max-height:62vh;display:flex;flex-direction:column;gap:12px}
+.dlg-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
 .species-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
-.species-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700}
+.species-card-head{font-weight:700;margin-bottom:8px}
 .inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
 .qty-row{
   display:flex;align-items:center;justify-content:space-between;gap:6px;
@@ -177,8 +182,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <aside>
   <div class="seg" role="group" aria-label="Planner mode">
-    <button id="modeCustom" aria-pressed="true">✎ Custom</button>
-    <button id="modeOpt" aria-pressed="false">✦ Optimized</button>
+    <button id="modeCustom" type="button" aria-pressed="true">✎ Custom</button>
+    <button id="modeOpt" type="button" aria-pressed="false">✦ Optimized</button>
   </div>
 
   <button id="openInv" class="inv-btn" type="button">
@@ -197,8 +202,8 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <div id="sw" role="group" aria-label="Flower colors"></div>
 
   <div class="tools">
-    <button id="toolSelect" class="tool-btn" aria-pressed="true">⌖ Select</button>
-    <button id="toolErase" class="tool-btn" aria-pressed="false">⌫ Eraser</button>
+    <button id="toolSelect" class="tool-btn" type="button" aria-pressed="true">⌖ Select</button>
+    <button id="toolErase" class="tool-btn" type="button" aria-pressed="false">⌫ Eraser</button>
   </div>
 
   <hr class="divider">
@@ -207,7 +212,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <h2>✦ Hybrid recipes</h2>
     <span class="badge" id="recipeCount">0/0</span>
   </div>
-  <p class="hint">Tap <strong>+</strong> to plant a pair if you have at least 1 of each parent.</p>
+  <p class="hint">Tap <strong>+</strong> to plant a pair if you have enough stock.</p>
   <div id="recipes" class="recipe-list"></div>
 
   <div class="footer-actions">
@@ -216,25 +221,28 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   </div>
 </aside>
 
-<dialog id="invDialog">
-  <div class="dlg-head">
-    <strong>Enter your flower quantities</strong>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button type="button" class="ghost-btn" id="invBase6">+6 base each</button>
-      <button type="button" class="ghost-btn" id="invClear">Zero all</button>
+<div id="invOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="invTitle">
+  <div class="modal-card">
+    <div class="dlg-head">
+      <strong id="invTitle">Enter your flower quantities</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="ghost-btn" id="invBase6">+6 base each</button>
+        <button type="button" class="ghost-btn" id="invClear">Zero all</button>
+      </div>
+    </div>
+    <div class="dlg-body" id="invBody"></div>
+    <div class="dlg-foot">
+      <span class="hint">The optimizer deducts quantities as it populates your 24 beds.</span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="ghost-btn" id="invClose">Close</button>
+        <button type="button" class="primary-btn" id="invGenerate">Optimize with stock</button>
+      </div>
     </div>
   </div>
-  <div class="dlg-body" id="invBody"></div>
-  <div class="dlg-foot">
-    <span class="hint">The optimizer deducts quantities as it populates your 24 beds.</span>
-    <div style="display:flex;gap:8px">
-      <button type="button" class="ghost-btn" id="invClose">Close</button>
-      <button type="button" class="primary-btn" id="invGenerate">Optimize with stock</button>
-    </div>
-  </div>
-</dialog>
+</div>
 
 <script>
+(function(){
 const C={Teal:"#2bb3a8",White:"#fbf7ee",Yellow:"#ffd21f",Lime:"#a8e03a","Pastel Pink":"#ffc2d4",Violet:"#8052d9",Pink:"#ff7fae",Blue:"#3f7fe0",Mauve:"#b77ab0",Cream:"#ffeab0","Black Velvet":"#3a1830","Golden Yellow":"#f4a300",Green:"#57a83c",Red:"#e8413c",Tangerine:"#ff8a1f",Purple:"#9b4fc4",Russet:"#a5482a",Blush:"#f3928f",Sunset:"#ff6a45",Orange:"#ff9a26",Canary:"#fff04a","Sky Blue":"#8fd0ff",Frostwhite:"#dff6ff",Fuchsia:"#d9269a",Alpenglow:"#ff7d8e",Amberglow:"#e99510",Amethyst:"#8f63d2","Blue Ice":"#bfe6f5","Baby Blue":"#a9cbf5",Primrose:"#f6ee8c",Twilight:"#4d4a9e",Dusty:"#b39aa5",Nightstar:"#232a63",Saffron:"#f7b21c","Jade Gold":"#b9c94a",Champagne:"#efd9b0",Coral:"#ff7760","Rose Pink":"#f0528c",Starlace:"#cdb8ff"};
 const F=[
 ["Daisy","Teal,White,Yellow,Lime,Pastel Pink,Violet","003 124 345",14,6,21],
@@ -259,9 +267,7 @@ const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
 let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
 let counts={};
 F.forEach((fl,s)=>fl.c.forEach((_,c)=>{counts[`${s}-${c}`]=c<3?6:0;}));
-
 const getQty=(s,c)=>counts[`${s}-${c}`]||0;
-const setQty=(s,c,v)=>{counts[`${s}-${c}`]=Math.max(0,Math.floor(Number(v)||0));};
 
 function flower(s,c){
   const f=F[s];let h="";
@@ -316,8 +322,7 @@ function analyse(){
 
 function buildOptimizedLayout(){
   g=Array(N).fill(null);
-  const pool={...counts};
-  const candidates=[];
+  const pool={...counts}, candidates=[];
   F.forEach((f,s)=>{
     f.r.forEach(([a,b,out],k)=>{
       if((pool[`${s}-${a}`]||0)<1||(pool[`${s}-${b}`]||0)<1)return;
@@ -325,43 +330,29 @@ function buildOptimizedLayout(){
       const unlocksTarget=getQty(s,out)===0;
       const feedsLater=f.r.some(([x,y])=>x===out||y===out);
       const score=(isHybrid?20:0)+(unlocksTarget?10:2)+(feedsLater?5:0);
-      candidates.push({s,a,b,out,k,isHybrid,score});
+      candidates.push({s,a,b,out,k,score});
     });
   });
   candidates.sort((x,y)=>y.score-x.score);
-
-  let bedsUsed=0, placedFlowers=0;
+  let bedsUsed=0, placed=0;
   for(const cand of candidates){
     if(bedsUsed>=24)break;
     const kA=`${cand.s}-${cand.a}`, kB=`${cand.s}-${cand.b}`;
-    const availA=pool[kA]||0, availB=pool[kB]||0;
-    if(cand.a===cand.b){
-      if(availA<2)continue;
-    }else{
-      if(availA<1||availB<1)continue;
-    }
-
+    if(cand.a===cand.b){if((pool[kA]||0)<2)continue;}
+    else{if((pool[kA]||0)<1||(pool[kB]||0)<1)continue;}
     const r0=(bedsUsed/4|0)*3, c0=(bedsUsed%4)*4;
     const slots=[];
     for(let y=0;y<2;y++)for(let x=0;x<3;x++)slots.push((r0+y)*W+(c0+x));
     const pat=[cand.a,cand.b,cand.a,cand.b,cand.a,cand.b];
-
-    let usedInBed=0;
+    let used=0;
     for(let idx=0;idx<6;idx++){
-      const col=pat[idx];
-      const key=`${cand.s}-${col}`;
-      if((pool[key]||0)>0){
-        g[slots[idx]]=[cand.s,col];
-        pool[key]--;
-        usedInBed++;
-        placedFlowers++;
-      }
+      const key=`${cand.s}-${pat[idx]}`;
+      if((pool[key]||0)>0){g[slots[idx]]=[cand.s,pat[idx]];pool[key]--;used++;placed++;}
     }
-    if(usedInBed>=2)bedsUsed++;
+    if(used>=2)bedsUsed++;
   }
-
-  const remaining=Object.values(pool).reduce((a,b)=>a+b,0);
-  $("info").textContent=`Optimized ${bedsUsed} beds using ${placedFlowers} flowers (${remaining} unused stock left).`;
+  const rem=Object.values(pool).reduce((a,b)=>a+b,0);
+  $("info").textContent=`Optimized ${bedsUsed} beds using ${placed} flowers (${rem} stock left).`;
 }
 
 function renderPicker(){
@@ -391,13 +382,13 @@ function renderRecipes(){
           <div class="recipe-sub">${f.c[a]} × ${f.c[b]}${status}</div>
         </div>
       </div>
-      <button type="button" class="add-btn" ${canBreed?"":"disabled"} title="Plant ${f.c[a]} and ${f.c[b]}" data-a="${a}" data-b="${b}">+</button>
+      <button type="button" class="add-btn" ${canBreed?"":"disabled"} data-a="${a}" data-b="${b}">+</button>
     </div>`;
   }).join("");
   $("recipeCount").textContent=`${covered}/${f.r.length}`;
 }
 
-function renderInventoryDialog(){
+function renderInventory(){
   $("invBody").innerHTML=F.map((fl,s)=>`
     <div class="species-card">
       <div class="species-card-head"><span>${fl.n}</span></div>
@@ -471,25 +462,40 @@ function plantPair(a,b){
   $("info").textContent="No empty 2×3 bed left—clear a bed first.";
 }
 
-$("pickerBtn").onclick=()=>{const open=$("speciesMenu").classList.toggle("open");$("pickerBtn").setAttribute("aria-expanded",String(open));};
-$("speciesMenu").onclick=e=>{
+$("pickerBtn").addEventListener("click",e=>{
+  e.stopPropagation();
+  const open=$("speciesMenu").classList.toggle("open");
+  $("pickerBtn").setAttribute("aria-expanded",String(open));
+});
+$("speciesMenu").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-s]");if(!btn)return;
   speciesIdx=+btn.dataset.s;colorIdx=0;eraseMode=false;
   $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
   $("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");
   renderPicker();draw();
-};
-document.addEventListener("click",e=>{if(!e.target.closest(".picker-wrap")){$("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");}});
-$("sw").onclick=e=>{const btn=e.target.closest("button[data-c]");if(!btn)return;colorIdx=+btn.dataset.c;eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();};
-$("toolSelect").onclick=()=>{eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();};
-$("toolErase").onclick=()=>{eraseMode=true;$("toolSelect").setAttribute("aria-pressed","false");$("toolErase").setAttribute("aria-pressed","true");renderSwatches();};
-$("modeCustom").onclick()=>{$("modeCustom").setAttribute("aria-pressed","true");$("modeOpt").setAttribute("aria-pressed","false");};
-$("modeOpt").onclick()=>{$("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");buildOptimizedLayout();draw();};
+});
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".picker-wrap")){
+    $("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");
+  }
+});
 
-$("openInv").onclick=()=>{renderInventoryDialog();$("invDialog").showModal();};
-$("invClose").onclick=()=>$("invDialog").close();
-$("invBase6").onclick=()=>{F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)counts[`${s}-${c}`]=(counts[`${s}-${c}`]||0)+6;}));renderInventoryDialog();};
-$("invClear").onclick=()=>{Object.keys(counts).forEach(k=>counts[k]=0);renderInventoryDialog();};
+$("sw").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-c]");if(!btn)return;
+  colorIdx=+btn.dataset.c;eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
+  renderSwatches();
+});
+$("toolSelect").addEventListener("click",()=>{eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();});
+$("toolErase").addEventListener("click",()=>{eraseMode=true;$("toolSelect").setAttribute("aria-pressed","false");$("toolErase").setAttribute("aria-pressed","true");renderSwatches();});
+$("modeCustom").addEventListener("click",()=>{$("modeCustom").setAttribute("aria-pressed","true");$("modeOpt").setAttribute("aria-pressed","false");});
+$("modeOpt").addEventListener("click",()=>{$("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");buildOptimizedLayout();draw();});
+
+$("openInv").addEventListener("click",()=>{renderInventory();$("invOverlay").classList.add("open");});
+$("invClose").addEventListener("click",()=>$("invOverlay").classList.remove("open"));
+$("invOverlay").addEventListener("click",e=>{if(e.target===$("invOverlay"))$("invOverlay").classList.remove("open");});
+$("invBase6").addEventListener("click",()=>{F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)counts[`${s}-${c}`]=(counts[`${s}-${c}`]||0)+6;}));renderInventory();});
+$("invClear").addEventListener("click",()=>{Object.keys(counts).forEach(k=>counts[k]=0);renderInventory();});
 $("invBody").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-add]");if(!btn)return;
   const key=btn.dataset.add, d=+btn.dataset.d;
@@ -502,22 +508,35 @@ $("invBody").addEventListener("change",e=>{
   counts[inp.dataset.qty]=Math.max(0,Math.floor(Number(inp.value)||0));
   inp.value=counts[inp.dataset.qty];
 });
-$("invGenerate").onclick=()=>{
-  $("invDialog").close();
+$("invGenerate").addEventListener("click",()=>{
+  $("invOverlay").classList.remove("open");
   $("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");
   buildOptimizedLayout();draw();
-};
+});
 
-$("recipes").onclick=e=>{const btn=e.target.closest("button.add-btn");if(!btn||btn.disabled)return;plantPair(+btn.dataset.a,+btn.dataset.b);};
+$("recipes").addEventListener("click",e=>{const btn=e.target.closest("button.add-btn");if(!btn||btn.disabled)return;plantPair(+btn.dataset.a,+btn.dataset.b);});
 
 let painting=false;
-function paintCell(cell){const i=+cell.dataset.i;inspected=i;if(!g[i]&&at[i])$("info").textContent=cell.title;g[i]=eraseMode?null:[speciesIdx,colorIdx];draw();}
-$("board").onpointerdown=e=>{const cell=e.target.closest(".c");if(!cell||e.button)return;painting=true;paintCell(cell);};
-$("board").onpointerover=e=>{const cell=e.target.closest(".c");if(!cell)return;if(painting)paintCell(cell);else $("info").textContent=cell.title;};
-addEventListener("pointerup",()=>painting=false);
+function paintCell(cell){
+  const i=+cell.dataset.i;
+  inspected=i;
+  if(!g[i]&&at[i])$("info").textContent=cell.title;
+  g[i]=eraseMode?null:[speciesIdx,colorIdx];
+  draw();
+}
+$("board").addEventListener("pointerdown",e=>{
+  const cell=e.target.closest(".c");if(!cell||e.button)return;
+  e.preventDefault();painting=true;paintCell(cell);
+});
+$("board").addEventListener("pointerover",e=>{
+  const cell=e.target.closest(".c");if(!cell)return;
+  if(painting)paintCell(cell);
+  else $("info").textContent=cell.title;
+});
+window.addEventListener("pointerup",()=>{painting=false;});
 
-$("reset").onclick=()=>{loadPreset();draw();};
-$("clear").onclick=()=>{g=Array(N).fill(null);inspected=null;draw();};
+$("reset").addEventListener("click",()=>{loadPreset();draw();});
+$("clear").addEventListener("click",()=>{g=Array(N).fill(null);inspected=null;draw();});
 
 loadPreset();
 try{
@@ -527,6 +546,7 @@ try{
   if(savedCounts&&typeof savedCounts==="object")counts={...counts,...savedCounts};
 }catch(e){}
 renderPicker();draw();
+})();
 </script>
 </body>
 </html>
