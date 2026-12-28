@@ -1,487 +1,391 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>softvoid.cc - EXP Tracker</title>
-  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Petit Planet — Flower Bed Planner</title>
+<style>
+:root{
+  --bg:#f4f7ee;--paper:#fbfaf2;--card:#f3f1e4;--ink:#243b2c;--muted:#5c6f60;
+  --accent:#286b52;--accent-soft:#dfece4;--line:#d9d5c3;
+  --a:#c9e79a;--b:#b8dd86;--edge:#88b260;color-scheme:light dark
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#141d17;--paper:#1c2820;--card:#243329;--ink:#e5efe7;--muted:#9db1a2;
+    --accent:#4ba37e;--accent-soft:#223a2f;--line:#34483a;
+    --a:#5d7d45;--b:#53723d;--edge:#88b260
+  }
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.45 "Trebuchet MS",system-ui,-apple-system,sans-serif;
+  display:flex;flex-wrap:wrap;gap:18px;padding:16px;justify-content:center;align-items:flex-start
+}
+.stage{display:flex;flex-direction:column;gap:10px;align-items:center}
+#board{
+  --t:max(21px,min(calc((100vw - 410px)/15),calc((100vh - 96px)/17)));
+  display:grid;grid-template-columns:repeat(15,var(--t));grid-auto-rows:var(--t);
+  border:5px solid var(--edge);border-radius:16px;overflow:hidden;user-select:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.08)
+}
+@media(max-width:780px){#board{--t:calc((100vw - 38px)/15)}}
+.c{background:var(--a);cursor:pointer;display:grid;place-items:center;padding:0;border:0;position:relative}
+.c.alt{background:var(--b)}
+.c.inspected{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
+.c svg{width:94%;height:94%;pointer-events:none}
+.status-bar{
+  width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px
+}
+.status-bar #info{margin:0;color:var(--muted)}
+.status-bar strong{color:var(--ink)}
 
-  <!-- Tesseract.js (OCR). The graph is drawn by hand, so Chart.js is no longer needed. -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+aside{
+  width:340px;max-width:100%;background:var(--paper);border:1px solid var(--line);
+  border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;
+  box-shadow:0 10px 28px rgba(0,0,0,.08)
+}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);padding:4px;border-radius:12px;gap:4px}
+.seg button{
+  border:0;background:transparent;color:var(--ink);font:600 13px/1 inherit;
+  padding:9px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
+}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
 
-  <style>
-    :root {
-      --text: #e0e0ff;
-      --dim: #a0a0c0;
-      --accent: #93c5fd;
-      --btn: #3b82f6;
-      --btn-hover: #2563eb;
-      --ok: #34d399;
-      --bad: #ff8a8a;
-      --line: rgba(255, 255, 255, 0.1);
-    }
-    * { box-sizing: border-box; }
+.picker-wrap{position:relative}
+.picker-btn{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;
+  color:var(--ink);font:600 15px/1.2 inherit;cursor:pointer
+}
+.picker-btn .left{display:flex;align-items:center;gap:10px}
+.picker-btn svg{width:28px;height:28px;flex:none}
+.menu{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;
+  max-height:260px;overflow:auto;padding:4px;box-shadow:0 12px 28px rgba(0,0,0,.16);display:none
+}
+.menu.open{display:block}
+.menu button{
+  width:100%;border:0;background:transparent;color:var(--ink);text-align:left;
+  padding:7px 10px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px;font:inherit
+}
+.menu button:hover,.menu button[aria-selected=true]{background:var(--accent-soft)}
+.menu svg{width:22px;height:22px;flex:none}
 
-    body {
-      margin: 0;
-      background: radial-gradient(circle at top left, #1a1a2e, #0e0e1a) fixed;
-      color: var(--text);
-      font-family: 'Quicksand', sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      overflow-x: hidden;
-    }
+#sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.swatch{
+  position:relative;border:1.5px solid var(--line);background:var(--card);border-radius:12px;
+  padding:8px 6px;cursor:pointer;color:var(--ink);font:600 11px/1.2 inherit;
+  display:flex;flex-direction:column;align-items:center;gap:4px
+}
+.swatch svg{width:38px;height:38px}
+.swatch[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.swatch[aria-pressed=true]::after{
+  content:"✓";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:999px;
+  background:var(--accent);color:#fff;font-size:11px;display:grid;place-items:center
+}
 
-    /* ---------- Starry background ---------- */
-    #stars { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-    .star {
-      position: absolute;
-      background: white;
-      border-radius: 50%;
-      animation: twinkle 3s infinite ease-in-out;
-    }
-    @keyframes twinkle {
-      0%, 100% { opacity: 0.4; transform: scale(1); }
-      50% { opacity: 1; transform: scale(1.5); }
-    }
-    @media (prefers-reduced-motion: reduce) { .star, #audio-indicator { animation: none; } }
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool-btn{
+  background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 10px;
+  color:var(--ink);font:600 13px/1 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
+}
+.tool-btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
 
-    /* ---------- Panel ---------- */
-    .tracker-panel {
-      position: relative;
-      z-index: 10;
-      width: 92%;
-      max-width: 860px;
-      margin: 48px auto;
-      padding: 28px;
-      background: rgba(20, 20, 35, 0.78);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(224, 224, 255, 0.12);
-      border-radius: 16px;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
-    }
-    h2 { margin: 0 0 4px; font-weight: 700; letter-spacing: 0.5px; }
-    p.intro { margin: 0 0 18px; opacity: 0.85; font-size: 0.95rem; line-height: 1.45; }
-    code { color: var(--accent); }
+.divider{border:0;border-top:1.5px dashed var(--line);margin:2px 0}
+.recipes-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.recipes-head h2{margin:0;font-size:16px;display:flex;align-items:center;gap:6px}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hint{margin:0;font-size:12px;color:var(--muted)}
 
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    .btn {
-      background: var(--btn);
-      color: white;
-      border: none;
-      padding: 10px 18px;
-      border-radius: 8px;
-      font: 600 0.95rem 'Quicksand', sans-serif;
-      cursor: pointer;
-      transition: background 0.2s ease, transform 0.1s ease;
-    }
-    .btn:hover { background: var(--btn-hover); transform: translateY(-1px); }
-    .btn.ghost { background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
-    .btn.ghost:hover { background: rgba(255, 255, 255, 0.12); }
-    .btn:disabled { opacity: 0.45; cursor: default; transform: none; }
-    .btn.live { background: #059669; }
-    .btn:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .controls label { display: flex; gap: 6px; align-items: center; font-size: 0.9rem; color: var(--dim); }
-    select {
-      font: 500 0.9rem 'Quicksand', sans-serif; color: var(--text);
-      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line);
-      border-radius: 8px; padding: 8px 10px;
-    }
-    select option { background: #1a1a2e; }
+.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:270px;overflow:auto;padding-right:2px}
+.recipe-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px
+}
+.recipe-meta{display:flex;align-items:center;gap:10px;min-width:0}
+.recipe-meta svg{width:34px;height:34px;flex:none}
+.recipe-title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recipe-sub{font-size:11.5px;color:var(--muted)}
+.recipe-row.covered{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.add-btn{
+  width:30px;height:30px;border-radius:999px;border:0;background:var(--accent-soft);
+  color:var(--accent);font:700 18px/1 inherit;cursor:pointer;flex:none
+}
+.add-btn:hover{background:var(--accent);color:#fff}
 
-    /* ---------- Stats ---------- */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 14px;
-      margin: 22px 0 8px;
-    }
-    .stat-card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      padding: 14px;
-      border-radius: 10px;
-      text-align: center;
-    }
-    .stat-card.main { grid-column: 1 / -1; padding: 18px; border-color: rgba(147, 197, 253, 0.35); }
-    .stat-label { font-size: 0.85rem; opacity: 0.7; }
-    .stat-value { font-size: 1.5rem; font-weight: 700; color: var(--accent); margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .main .stat-value { font-size: clamp(2rem, 7vw, 3rem); line-height: 1.1; }
-    .main .sub { color: var(--dim); font-size: 0.95rem; margin-top: 2px; }
-
-    .status { font-size: 0.85rem; color: var(--dim); min-height: 1.3em; margin: 6px 0 0; }
-    .status.err { color: var(--bad); }
-
-    /* ---------- Capture ---------- */
-    .instruction-hint { font-size: 0.85rem; color: var(--accent); margin: 18px 0 8px; }
-    #stage {
-      position: relative; width: 100%; min-height: 140px; background: #000;
-      border-radius: 8px; overflow: hidden; border: 1px solid var(--line);
-    }
-    #stage video { display: block; width: 100%; height: auto; }
-    #overlay { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
-    #empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--dim); }
-    .peek { display: flex; gap: 12px; align-items: center; margin-top: 10px; min-height: 44px; }
-    .peek canvas { max-height: 44px; max-width: 50%; background: #fff; border-radius: 3px; }
-    .peek code { font: 0.85rem/1.3 ui-monospace, Consolas, monospace; word-break: break-all; }
-
-    /* ---------- Chart ---------- */
-    .chart-wrapper { margin-top: 22px; background: rgba(0, 0, 0, 0.2); padding: 14px; border-radius: 10px; }
-    .chart-wrapper h3 { margin: 0 0 8px; font-size: 0.9rem; font-weight: 600; color: var(--dim); }
-    #chart { width: 100%; height: 250px; display: block; }
-
-    #audio-indicator {
-      position: fixed; bottom: 20px; right: 20px; width: 10px; height: 10px;
-      background-color: #aaccff; border-radius: 50%; opacity: 0.5;
-      animation: pulse 2s infinite ease-in-out; z-index: 999;
-    }
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 0.5; }
-      50% { transform: scale(1.4); opacity: 1; }
-    }
-  </style>
+.footer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ghost-btn{
+  flex:1;background:transparent;border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;color:var(--muted);font:600 12px/1 inherit;cursor:pointer
+}
+.ghost-btn:hover{color:var(--ink);border-color:var(--accent)}
+</style>
 </head>
 <body>
+<div class="stage">
+  <div class="status-bar">
+    <p id="info" aria-live="polite">Pick a color, then click or drag on the garden. Hover or tap a sprout to inspect.</p>
+    <strong id="coverage">0 / 48 recipes</strong>
+  </div>
+  <div id="board" role="grid" aria-label="15 by 17 flower garden"></div>
+</div>
 
-  <div id="stars"></div>
-  <div id="audio-indicator"></div>
+<aside>
+  <div class="seg" role="group" aria-label="Planner mode">
+    <button id="modeCustom" aria-pressed="true">✎ Custom</button>
+    <button id="modeOpt" aria-pressed="false">✦ Optimized</button>
+  </div>
 
-  <main class="tracker-panel">
-    <h2>Game EXP Tracker</h2>
-    <p class="intro">
-      Share your game window, then drag a box around your EXP readout, like <code>21,953 [15.83%]</code>.
-      The page reads it every few seconds and tracks your gains, rate and time to level.
-    </p>
+  <div class="picker-wrap">
+    <button id="pickerBtn" class="picker-btn" type="button" aria-expanded="false" aria-controls="speciesMenu">
+      <span class="left" id="pickerCurrent"></span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <div id="speciesMenu" class="menu" role="listbox" aria-label="Select flower species"></div>
+  </div>
 
-    <div class="controls">
-      <button id="start-btn" class="btn">Share game screen</button>
-      <button id="pause-btn" class="btn ghost" disabled>Pause</button>
-      <button id="reset-btn" class="btn ghost">Reset session</button>
-      <label>Read every
-        <select id="interval">
-          <option value="1000">1 s</option>
-          <option value="2000" selected>2 s</option>
-          <option value="5000">5 s</option>
-        </select>
-      </label>
-    </div>
+  <div id="sw" role="group" aria-label="Flower colors"></div>
 
-    <div class="stats-grid">
-      <div class="stat-card main">
-        <div class="stat-label">Current EXP</div>
-        <div id="current-exp" class="stat-value">--</div>
-        <div id="current-pct" class="sub">Level progress --</div>
+  <div class="tools">
+    <button id="toolSelect" class="tool-btn" aria-pressed="true">⌖ Select</button>
+    <button id="toolErase" class="tool-btn" aria-pressed="false">⌫ Eraser</button>
+  </div>
+
+  <hr class="divider">
+
+  <div class="recipes-head">
+    <h2>✦ Hybrid recipes</h2>
+    <span class="badge" id="recipeCount">0/0</span>
+  </div>
+  <p class="hint">Tap <strong>+</strong> to plant a parent pair in an open 2×3 bed.</p>
+  <div id="recipes" class="recipe-list"></div>
+
+  <div class="footer-actions">
+    <button id="reset" class="ghost-btn" type="button">Load my 24 beds</button>
+    <button id="clear" class="ghost-btn" type="button">Clear all</button>
+  </div>
+</aside>
+
+<script>
+const C={Teal:"#2bb3a8",White:"#fbf7ee",Yellow:"#ffd21f",Lime:"#a8e03a","Pastel Pink":"#ffc2d4",Violet:"#8052d9",Pink:"#ff7fae",Blue:"#3f7fe0",Mauve:"#b77ab0",Cream:"#ffeab0","Black Velvet":"#3a1830","Golden Yellow":"#f4a300",Green:"#57a83c",Red:"#e8413c",Tangerine:"#ff8a1f",Purple:"#9b4fc4",Russet:"#a5482a",Blush:"#f3928f",Sunset:"#ff6a45",Orange:"#ff9a26",Canary:"#fff04a","Sky Blue":"#8fd0ff",Frostwhite:"#dff6ff",Fuchsia:"#d9269a",Alpenglow:"#ff7d8e",Amberglow:"#e99510",Amethyst:"#8f63d2","Blue Ice":"#bfe6f5","Baby Blue":"#a9cbf5",Primrose:"#f6ee8c",Twilight:"#4d4a9e",Dusty:"#b39aa5",Nightstar:"#232a63",Saffron:"#f7b21c","Jade Gold":"#b9c94a",Champagne:"#efd9b0",Coral:"#ff7760","Rose Pink":"#f0528c",Starlace:"#cdb8ff"};
+const F=[
+["Daisy","Teal,White,Yellow,Lime,Pastel Pink,Violet","003 124 345",14,6,21],
+["Mooncycle Rose","Pink,Blue,Teal,Mauve,Cream,Black Velvet","013 224 335",5,17,19],
+["Lily","White,Yellow,Teal,Golden Yellow,Mauve,Black Velvet","013 224 445",6,9,22],
+["Sunflower","Green,Red,Yellow,Cream,Tangerine,Pastel Pink","003 124 345",12,9,20],
+["King Protea","Red,White,Purple,Russet,Blush,Sunset","003 124 335",18,4,22],
+["Amaryllis","White,Red,Orange,Blush,Canary,Lime","013 224 445",6,14,22],
+["Winter Adonis","Orange,White,Red,Cream,Blush,Sky Blue,Frostwhite","013 124 315 516",10,9,19],
+["Moss Rose","White,Purple,Yellow,Fuchsia,Tangerine,Blush,Alpenglow,Amberglow","013 124 305 556 527",5,22,19],
+["Dwarf Dahlia","Teal,Yellow,Orange,Cream,Pastel Pink,Blush,Amethyst","013 214 345 446",22,7,19],
+["Agapanthus","White,Purple,Blue,Blush,Blue Ice,Black Velvet,Baby Blue","013 024 315 046",8,6,23],
+["Stock","Pink,Purple,Teal,Fuchsia,Primrose,Twilight,Dusty,Nightstar","013 024 315 556 547",4,20,21],
+["Canna","Orange,Red,Yellow,Blush,Saffron,Jade Gold,Champagne","013 224 445 356",3,18,23],
+["Bellflower","White,Teal,Yellow,Coral,Sky Blue,Rose Pink,Starlace","003 124 325 456",5,12,22]
+].map(([n,c,r,p,w,l])=>({n,c:c.split(","),r:r.split(" ").map(x=>[...x].map(Number)),p,w,l}));
+
+const PLAN="001/002 343/434 220/221 333/333 220/221 444/444 001/002 343/434 001/002 333/333 220/221 444/444 012/012 315/131 012/012 355/052 012/344 204/313 201/203 455/455 024/124 333/555 001/322 444/555".split(" ");
+const BF=[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12];
+const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
+
+let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
+
+function flower(s,c){
+  const f=F[s];let h="";
+  for(let i=0;i<f.p;i++)h+=`<ellipse cx="25" cy="${25-f.l/2}" rx="${f.w/2}" ry="${f.l/2}" transform="rotate(${i*360/f.p} 25 25)"/>`;
+  return `<svg viewBox="0 0 50 50"><g fill="${C[f.c[c]]}" stroke="#4a3b2a" stroke-width=".9">${h}<circle cx="25" cy="25" r="6" fill="${s==3?"#8a4b22":"#f2b632"}"/></g></svg>`;
+}
+const sprout='<svg viewBox="0 0 50 50"><path d="M25 38V26C13 30 11 18 13 17c9-1 13 3 12 9 0-7 5-11 13-10 1 7-4 13-13 10" fill="#8fce4e" stroke="#35682a" stroke-width="2.5"/></svg>';
+const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(j=>j>=0&&j<N);
+
+function analyse(){
+  const map={},found=new Set();
+  for(let i=0;i<N;i++){
+    if(!g[i])continue;
+    for(const j of near(i)){
+      if(j<i||!g[j]||g[j][0]!=g[i][0])continue;
+      const s=g[i][0],a=g[i][1],b=g[j][1];
+      F[s].r.forEach(([x,y,z],k)=>{
+        if(!((a==x&&b==y)||(a==y&&b==x)))return;
+        for(const e of [...near(i),...near(j)])if(!g[e]){
+          found.add(s+"-"+k);
+          (map[e]=map[e]||new Set()).add(F[s].c[z]+" "+F[s].n);
+        }
+      });
+    }
+  }
+  return{at:map,found};
+}
+
+function renderPicker(){
+  const f=F[speciesIdx];
+  $("pickerCurrent").innerHTML=`${flower(speciesIdx,colorIdx)}<span>${f.n}</span>`;
+  $("speciesMenu").innerHTML=F.map((fl,i)=>`<button type="button" role="option" aria-selected="${i===speciesIdx}" data-s="${i}">${flower(i,0)}<span>${fl.n}</span></button>`).join("");
+}
+
+function renderSwatches(){
+  const f=F[speciesIdx];
+  $("sw").innerHTML=f.c.map((name,c)=>`<button type="button" class="swatch" data-c="${c}" aria-pressed="${!eraseMode&&c===colorIdx}">${flower(speciesIdx,c)}<span>${name}</span></button>`).join("");
+}
+
+function renderRecipes(){
+  const f=F[speciesIdx];
+  let covered=0;
+  $("recipes").innerHTML=f.r.map(([a,b,out],k)=>{
+    const isCovered=foundSet.has(speciesIdx+"-"+k);
+    if(isCovered)covered++;
+    return `<div class="recipe-row ${isCovered?"covered":""}">
+      <div class="recipe-meta">
+        ${flower(speciesIdx,out)}
+        <div>
+          <div class="recipe-title">${f.c[out]}</div>
+          <div class="recipe-sub">${f.c[a]} × ${f.c[b]}${isCovered?" · Active":""}</div>
+        </div>
       </div>
-      <div class="stat-card"><div class="stat-label">EXP / 10 min</div><div id="rate10" class="stat-value">--</div></div>
-      <div class="stat-card"><div class="stat-label">Time to level</div><div id="eta" class="stat-value">--</div></div>
-      <div class="stat-card"><div class="stat-label">Gained this session</div><div id="gain" class="stat-value">0</div></div>
-      <div class="stat-card"><div class="stat-label">Session time</div><div id="elapsed" class="stat-value">0:00</div></div>
-    </div>
-    <p class="status" id="status">Waiting for a capture.</p>
+      <button type="button" class="add-btn" title="Plant ${f.c[a]} and ${f.c[b]}" data-a="${a}" data-b="${b}">+</button>
+    </div>`;
+  }).join("");
+  $("recipeCount").textContent=`${covered}/${f.r.length}`;
+}
 
-    <div class="instruction-hint">Click and drag on the feed below to box your EXP text. Redraw it any time.</div>
-    <div id="stage">
-      <video id="video" autoplay muted playsinline></video>
-      <canvas id="overlay"></canvas>
-      <div id="empty">Nothing shared yet. Choose “Share game screen” and pick your game.</div>
-    </div>
-    <div class="peek"><canvas id="peek" width="1" height="1"></canvas><code id="raw-text">OCR text appears here</code></div>
+function updateTotalCoverage(){
+  const total=F.reduce((acc,f)=>acc+f.r.length,0);
+  $("coverage").textContent=`${foundSet.size} / ${total} recipes`;
+}
 
-    <div class="chart-wrapper">
-      <h3>EXP gained over time</h3>
-      <canvas id="chart"></canvas>
-    </div>
-  </main>
+const cells=[...Array(N)].map((_,i)=>{
+  const b=document.createElement("button");
+  b.type="button";
+  b.className="c"+((i%W+(i/W|0))%2?" alt":"");
+  b.dataset.i=i;
+  $("board").append(b);
+  return b;
+});
 
-  <script>
-    // --- Starry background ---
-    (() => {
-      const wrap = document.getElementById('stars');
-      for (let i = 0; i < 70; i++) {
-        const star = document.createElement('div');
-        star.className = 'star';
-        const size = Math.random() * 2 + 1;
-        star.style.width = star.style.height = `${size}px`;
-        star.style.top = `${Math.random() * 100}%`;
-        star.style.left = `${Math.random() * 100}%`;
-        star.style.animationDelay = `${Math.random() * 5}s`;
-        star.style.animationDuration = `${2 + Math.random() * 4}s`;
-        wrap.appendChild(star);
-      }
-    })();
+function draw(){
+  const res=analyse();
+  at=res.at;foundSet=res.found;
+  cells.forEach((b,i)=>{
+    const v=g[i];
+    const label=v?`${F[v[0]].c[v[1]]} ${F[v[0]].n}`:at[i]?`Can grow: ${[...at[i]].join(", ")}`:"Empty";
+    b.innerHTML=v?flower(...v):at[i]?sprout:"";
+    b.title=label;b.setAttribute("aria-label",label);
+    b.classList.toggle("inspected",i===inspected);
+  });
+  renderRecipes();
+  updateTotalCoverage();
+  try{localStorage.setItem("flowerPlan",JSON.stringify(g))}catch(e){}
+}
 
-    // --- "No peeking" context menu ---
-    document.addEventListener('contextmenu', event => {
-      event.preventDefault();
-      const message = document.createElement('div');
-      message.textContent = 'No peeking.';
-      Object.assign(message.style, {
-        position: 'fixed', bottom: '40px', left: '50%', transform: 'translateX(-50%)',
-        background: 'rgba(30, 30, 60, 0.9)', color: '#ccc', padding: '0.5em 1em',
-        borderRadius: '8px', fontFamily: 'monospace', fontSize: '0.9rem', zIndex: 10000,
-        opacity: 0, transition: 'opacity 0.5s ease'
-      });
-      document.body.appendChild(message);
-      setTimeout(() => { message.style.opacity = 1; }, 10);
-      setTimeout(() => { message.style.opacity = 0; }, 2000);
-      setTimeout(() => { message.remove(); }, 3000);
-    });
+function loadPlan(){
+  g=Array(N).fill(null);
+  PLAN.forEach((p,n)=>p.split("/").forEach((row,y)=>[...row].forEach((c,x)=>{g[((n/4|0)*3+y)*W+(n%4)*4+x]=[BF[n],+c]})));
+}
 
-    // --- EXP tracker ---
-    (() => {
-      const $ = id => document.getElementById(id);
-      const video = $('video'), overlay = $('overlay'), octx = overlay.getContext('2d');
-      const BOX_KEY = 'softvoid_exp_box';
-      // Normalised {x,y,w,h} (0..1 of the video frame). Starts on the EXP readout of a 1920x1080 game window.
-      let box = { x: 0.546, y: 0.957, w: 0.065, h: 0.019 };
-      let stream = null, worker = null, paused = false, loopTimer = null, busy = false;
-      let S; resetState();
+function plantPair(a,b){
+  for(let bed=0;bed<PLAN.length;bed++){
+    const r0=(bed/4|0)*3, c0=(bed%4)*4;
+    const coords=[];
+    for(let y=0;y<2;y++)for(let x=0;x<3;x++)coords.push((r0+y)*W+(c0+x));
+    if(coords.every(idx=>!g[idx])){
+      g[coords[0]]=[speciesIdx,a];
+      g[coords[1]]=[speciesIdx,b];
+      g[coords[3]]=[speciesIdx,b];
+      g[coords[4]]=[speciesIdx,a];
+      inspected=coords[0];
+      $("info").textContent=`Planted ${F[speciesIdx].c[a]} & ${F[speciesIdx].c[b]} in bed ${bed+1}.`;
+      draw();
+      return;
+    }
+  }
+  $("info").textContent="No completely empty 2×3 bed left—clear a bed first or paint manually.";
+}
 
-      function resetState() { S = { start: null, samples: [], gain: 0, last: null, total: null, cand: null, resync: false }; }
+$("pickerBtn").onclick=()=>{
+  const open=$("speciesMenu").classList.toggle("open");
+  $("pickerBtn").setAttribute("aria-expanded",String(open));
+};
+$("speciesMenu").onclick=e=>{
+  const btn=e.target.closest("button[data-s]");if(!btn)return;
+  speciesIdx=+btn.dataset.s;colorIdx=0;eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");
+  $("toolErase").setAttribute("aria-pressed","false");
+  $("speciesMenu").classList.remove("open");
+  $("pickerBtn").setAttribute("aria-expanded","false");
+  renderPicker();renderSwatches();renderRecipes();
+};
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".picker-wrap")){
+    $("speciesMenu").classList.remove("open");
+    $("pickerBtn").setAttribute("aria-expanded","false");
+  }
+});
 
-      try {
-        const saved = JSON.parse(localStorage.getItem(BOX_KEY));
-        // Accept the old format ({x,y,width,height}) as well as the new one.
-        if (saved) box = { x: saved.x, y: saved.y, w: saved.w ?? saved.width, h: saved.h ?? saved.height };
-        if (box && !(box.w > 0 && box.h > 0)) box = null;
-      } catch (e) { /* keep the default box */ }
+$("sw").onclick=e=>{
+  const btn=e.target.closest("button[data-c]");if(!btn)return;
+  colorIdx=+btn.dataset.c;eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");
+  $("toolErase").setAttribute("aria-pressed","false");
+  renderSwatches();
+};
 
-      /* ---------- capture ---------- */
-      $('start-btn').onclick = async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-          setStatus('Screen sharing needs a desktop browser and a secure (HTTPS) connection.', true); return;
-        }
-        if (stream) stream.getTracks().forEach(t => t.stop());
-        try {
-          stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 5 }, audio: false });
-        } catch (e) { setStatus('Screen sharing was cancelled or blocked.', true); return; }
-        video.srcObject = stream;
-        $('empty').style.display = 'none';
-        $('pause-btn').disabled = false;
-        $('start-btn').textContent = 'Tracking active (click to re-share)';
-        $('start-btn').classList.add('live');
-        stream.getVideoTracks()[0].onended = () => {
-          stopLoop(); stream = null; $('empty').style.display = 'grid';
-          $('start-btn').textContent = 'Share game screen'; $('start-btn').classList.remove('live');
-          setStatus('Sharing stopped.', true);
-        };
-        video.onloadedmetadata = () => { sizeOverlay(); drawBox(); };
-        setStatus('Loading text recognition…');
-        try { await ensureWorker(); } catch (e) { setStatus('Could not load the OCR engine. Check your connection and reload.', true); return; }
-        setStatus(box ? 'Reading…' : 'Draw a box around the EXP value to begin.');
-        startLoop();
-      };
+$("toolSelect").onclick=()=>{
+  eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");
+  $("toolErase").setAttribute("aria-pressed","false");
+  renderSwatches();
+};
+$("toolErase").onclick=()=>{
+  eraseMode=true;
+  $("toolSelect").setAttribute("aria-pressed","false");
+  $("toolErase").setAttribute("aria-pressed","true");
+  renderSwatches();
+};
 
-      $('pause-btn').onclick = () => {
-        paused = !paused;
-        $('pause-btn').textContent = paused ? 'Resume' : 'Pause';
-        setStatus(paused ? 'Paused. Time spent paused still counts toward rates.' : 'Reading…');
-      };
-      $('reset-btn').onclick = () => { resetState(); updateUI(); drawChart(); setStatus(stream ? 'Session reset.' : 'Waiting for a capture.'); };
-      $('interval').onchange = () => { if (stream) startLoop(); };
+$("modeCustom").onclick=()=>{
+  $("modeCustom").setAttribute("aria-pressed","true");
+  $("modeOpt").setAttribute("aria-pressed","false");
+};
+$("modeOpt").onclick=()=>{
+  $("modeOpt").setAttribute("aria-pressed","true");
+  $("modeCustom").setAttribute("aria-pressed","false");
+  loadPlan();draw();
+};
 
-      async function ensureWorker() {
-        if (worker) return;
-        worker = await Tesseract.createWorker('eng');
-        await worker.setParameters({ tessedit_char_whitelist: '0123456789,.()[]|% ', tessedit_pageseg_mode: '7' });
-      }
+$("recipes").onclick=e=>{
+  const btn=e.target.closest("button.add-btn");if(!btn)return;
+  plantPair(+btn.dataset.a,+btn.dataset.b);
+};
 
-      /* ---------- box drawing ---------- */
-      function sizeOverlay() {
-        const r = video.getBoundingClientRect();
-        overlay.width = Math.max(1, Math.round(r.width));
-        overlay.height = Math.max(1, Math.round(r.height));
-      }
-      new ResizeObserver(() => { sizeOverlay(); drawBox(); }).observe($('stage'));
+let painting=false;
+function paintCell(cell){
+  const i=+cell.dataset.i;
+  inspected=i;
+  if(!g[i]&&at[i])$("info").textContent=cell.title;
+  g[i]=eraseMode?null:[speciesIdx,colorIdx];
+  draw();
+}
+$("board").onpointerdown=e=>{
+  const cell=e.target.closest(".c");if(!cell||e.button)return;
+  painting=true;paintCell(cell);
+};
+$("board").onpointerover=e=>{
+  const cell=e.target.closest(".c");if(!cell)return;
+  if(painting)paintCell(cell);
+  else $("info").textContent=cell.title;
+};
+addEventListener("pointerup",()=>painting=false);
 
-      let drag = null;
-      const pt = e => {
-        const r = overlay.getBoundingClientRect();
-        return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
-      };
-      overlay.addEventListener('pointerdown', e => { if (!stream) return; overlay.setPointerCapture(e.pointerId); drag = pt(e); });
-      overlay.addEventListener('pointermove', e => {
-        if (!drag) return;
-        const p = pt(e);
-        box = { x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) };
-        drawBox();
-      });
-      overlay.addEventListener('pointerup', () => {
-        if (!drag) return; drag = null;
-        if (box && (box.w < 0.005 || box.h < 0.005)) { box = null; drawBox(); return; }
-        try { localStorage.setItem(BOX_KEY, JSON.stringify(box)); } catch (e) {}
-        S.cand = null; setStatus('Box set. Reading…');
-      });
-      function drawBox() {
-        octx.clearRect(0, 0, overlay.width, overlay.height);
-        if (!box) return;
-        const x = box.x * overlay.width, y = box.y * overlay.height, w = box.w * overlay.width, h = box.h * overlay.height;
-        octx.fillStyle = 'rgba(59,130,246,.18)'; octx.fillRect(x, y, w, h);
-        octx.strokeStyle = '#3b82f6'; octx.lineWidth = 2; octx.strokeRect(x, y, w, h);
-      }
+$("reset").onclick=()=>{loadPlan();draw();};
+$("clear").onclick=()=>{g=Array(N).fill(null);inspected=null;draw();};
 
-      /* ---------- OCR loop ---------- */
-      function startLoop() { stopLoop(); tick(); }
-      function stopLoop() { clearTimeout(loopTimer); loopTimer = null; }
-      async function tick() {
-        if (!stream) return;
-        if (!paused && !busy && box && video.videoWidth) {
-          busy = true;
-          try { await readOnce(); } catch (e) { setStatus('Read error: ' + e.message, true); }
-          busy = false;
-        }
-        loopTimer = setTimeout(tick, +$('interval').value);
-      }
-
-      function preprocess() {
-        const vw = video.videoWidth, vh = video.videoHeight;
-        const sx = box.x * vw, sy = box.y * vh, sw = Math.max(4, box.w * vw), sh = Math.max(4, box.h * vh);
-        const scale = Math.min(8, Math.max(2, 90 / sh));
-        const pad = 12, W = Math.round(sw * scale), H = Math.round(sh * scale);
-        const c = document.createElement('canvas'); c.width = W + pad * 2; c.height = H + pad * 2;
-        const x = c.getContext('2d', { willReadFrequently: true });
-        x.drawImage(video, sx, sy, sw, sh, pad, pad, W, H);
-        const img = x.getImageData(0, 0, c.width, c.height), d = img.data, n = d.length / 4;
-        const g = new Uint8Array(n), hist = new Array(256).fill(0);
-        for (let i = 0; i < n; i++) { const v = (d[i*4]*0.299 + d[i*4+1]*0.587 + d[i*4+2]*0.114) | 0; g[i] = v; hist[v]++; }
-        // Otsu threshold
-        let sum = 0; for (let t = 0; t < 256; t++) sum += t * hist[t];
-        let wB = 0, sB = 0, best = 0, th = 128;
-        for (let t = 0; t < 256; t++) {
-          wB += hist[t]; if (!wB) continue; const wF = n - wB; if (!wF) break;
-          sB += t * hist[t]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
-          if (v > best) { best = v; th = t; }
-        }
-        let bright = 0; for (let i = 0; i < n; i++) if (g[i] > th) bright++;
-        const textIsLight = bright < n / 2;   // text is the minority colour
-        for (let i = 0; i < n; i++) {
-          const isText = textIsLight ? g[i] > th : g[i] <= th;
-          const o = isText ? 0 : 255; d[i*4] = d[i*4+1] = d[i*4+2] = o; d[i*4+3] = 255;
-        }
-        x.putImageData(img, 0, 0);
-        return c;
-      }
-
-      // Reads text like "21,953 [15.83%]" (or with parentheses). The EXP label and the exact bracket
-      // characters don't matter: the percentage is the last number with two decimals, and the raw EXP
-      // is the digit run just before it.
-      function parse(text) {
-        const s = text.replace(/\s+/g, '');
-        const hits = [...s.matchAll(/(\d{1,3})[.,](\d{2})(?!\d)/g)];
-        if (!hits.length) return null;
-        const h = hits[hits.length - 1];
-        const pct = parseFloat(h[1] + '.' + h[2]);
-        const before = s.slice(0, h.index).replace(/[^\d]+$/, '');
-        const m = before.match(/(\d[\d,.]*)$/);
-        if (!m || pct > 100) return null;
-        const exp = parseInt(m[1].replace(/\D/g, ''), 10);
-        return isFinite(exp) ? { exp, pct } : null;
-      }
-
-      async function readOnce() {
-        const c = preprocess();
-        const pc = $('peek'); pc.width = c.width; pc.height = c.height; pc.getContext('2d').drawImage(c, 0, 0);
-        const { data } = await worker.recognize(c);
-        $('raw-text').textContent = data.text.trim() || '(no text found)';
-        const r = parse(data.text);
-        if (!r) { setStatus('Could not read an “exp [percent%]” value. Box just the number and the percentage, without the “EXP.” label or the gauge below it.', true); return; }
-        handle(r, Date.now());
-      }
-
-      /* ---------- tracking logic ---------- */
-      function accept(r, t, addGain) {
-        if (!S.start) S.start = t;
-        S.gain += addGain;
-        const total = r.pct >= 2 ? r.exp / (r.pct / 100) : null;
-        if (total != null) S.total = (S.total == null || S.resync) ? total : S.total * 0.9 + total * 0.1;
-        S.resync = false;
-        S.last = r; S.cand = null;
-        S.samples.push({ t, gain: S.gain });
-        if (S.samples.length > 20000) S.samples.splice(0, 5000);
-        setStatus('Reading OK.');
-        updateUI(); drawChart();
-      }
-
-      function handle(r, t) {
-        if (!S.last) { accept(r, t, 0); return; }
-        const total = r.pct >= 2 ? r.exp / (r.pct / 100) : null;
-        const levelUp = S.last.pct > 80 && r.pct < 20 && r.exp < S.last.exp;
-        const consistent = total == null || S.total == null || Math.abs(total / S.total - 1) < 0.03;
-        if (consistent && !levelUp) { accept(r, t, r.exp - S.last.exp); return; }
-
-        // Unusual reading: only trust it after three similar reads in a row.
-        if (S.cand && Math.abs(S.cand.exp - r.exp) <= Math.max(5, S.cand.exp * 0.02)) S.cand.n++;
-        else S.cand = { exp: r.exp, n: 1 };
-        if (S.cand.n < 3) { setStatus('Odd reading ignored (' + r.exp.toLocaleString() + '). Confirming…', true); return; }
-        if (levelUp) {
-          // Gain = what was left in the old level + what is now in the new one.
-          const g = (S.total ? S.total - S.last.exp : 0) + r.exp;
-          S.resync = true; S.total = null; accept(r, t, g);
-        } else { S.resync = true; accept(r, t, 0); }
-      }
-
-      /* ---------- numbers ---------- */
-      function rate() {
-        const s = S.samples; if (s.length < 2) return null;
-        const now = s[s.length - 1], cutoff = now.t - 600000;
-        let a = s[0]; for (const p of s) { if (p.t >= cutoff) break; a = p; }
-        const dt = (now.t - a.t) / 1000; if (dt < 8) return null;
-        return (now.gain - a.gain) / dt;   // EXP per second
-      }
-      const fmt = n => Math.round(n).toLocaleString();
-      function fmtDur(sec) {
-        if (!isFinite(sec) || sec < 0) return '–';
-        sec = Math.round(sec);
-        const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
-        return h ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m ${String(s).padStart(2, '0')}s`;
-      }
-      function updateUI() {
-        const L = S.last;
-        $('current-exp').textContent = L ? L.exp.toLocaleString() : '--';
-        $('current-pct').textContent = L ? `Level progress ${L.pct.toFixed(2)}%` : 'Level progress --';
-        $('gain').textContent = fmt(S.gain);
-        const el = S.start ? (Date.now() - S.start) / 1000 : 0;
-        $('elapsed').textContent = fmtDur(el);
-        const r = rate();
-        $('rate10').textContent = r == null ? '--' : fmt(r * 600);
-        $('eta').textContent = (r != null && r > 0 && L && S.total) ? fmtDur(S.total * (1 - L.pct / 100) / r) : '--';
-      }
-      setInterval(() => { if (S.start && !paused) updateUI(); }, 1000);
-      function setStatus(msg, err) { const e = $('status'); e.textContent = msg; e.className = 'status' + (err ? ' err' : ''); }
-
-      /* ---------- chart ---------- */
-      const cv = $('chart'), cx = cv.getContext('2d');
-      function drawChart() {
-        const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
-        cv.width = r.width * dpr; cv.height = r.height * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const W = r.width, H = r.height, L = 64, B = 26, T = 10, R = 12;
-        cx.clearRect(0, 0, W, H);
-        cx.font = '12px Quicksand, sans-serif'; cx.fillStyle = '#a0a0c0'; cx.strokeStyle = 'rgba(255,255,255,0.08)'; cx.lineWidth = 1;
-        const s = S.samples;
-        if (s.length < 2) { cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('The graph appears once two readings are in.', W / 2, H / 2); return; }
-        const t0 = s[0].t, t1 = s[s.length - 1].t, span = Math.max(1, t1 - t0);
-        const gmin = Math.min(0, ...s.map(p => p.gain)), gmax = Math.max(10, ...s.map(p => p.gain));
-        const X = t => L + (t - t0) / span * (W - L - R), Y = g => T + (1 - (g - gmin) / (gmax - gmin)) * (H - T - B);
-        cx.textAlign = 'right'; cx.textBaseline = 'middle';
-        for (let i = 0; i <= 4; i++) {
-          const g = gmin + (gmax - gmin) * i / 4, y = Y(g);
-          cx.beginPath(); cx.moveTo(L, y); cx.lineTo(W - R, y); cx.stroke(); cx.fillText(fmt(g), L - 8, y);
-        }
-        cx.textAlign = 'center'; cx.textBaseline = 'top';
-        for (let i = 0; i <= 4; i++) { const t = t0 + span * i / 4; cx.fillText(fmtDur((t - t0) / 1000), X(t), H - B + 8); }
-        const grad = cx.createLinearGradient(0, T, 0, H - B);
-        grad.addColorStop(0, 'rgba(147,197,253,.30)'); grad.addColorStop(1, 'rgba(147,197,253,0)');
-        cx.beginPath(); cx.moveTo(X(s[0].t), Y(s[0].gain));
-        for (const p of s) cx.lineTo(X(p.t), Y(p.gain));
-        cx.lineTo(X(t1), Y(gmin)); cx.lineTo(X(t0), Y(gmin)); cx.closePath(); cx.fillStyle = grad; cx.fill();
-        cx.beginPath(); s.forEach((p, i) => i ? cx.lineTo(X(p.t), Y(p.gain)) : cx.moveTo(X(p.t), Y(p.gain)));
-        cx.strokeStyle = '#93c5fd'; cx.lineWidth = 2; cx.stroke();
-      }
-      window.addEventListener('resize', drawChart);
-      drawChart();
-    })();
-  </script>
+loadPlan();
+try{const saved=JSON.parse(localStorage.getItem("flowerPlan"));if(Array.isArray(saved)&&saved.length===N)g=saved;}catch(e){}
+renderPicker();renderSwatches();draw();
+</script>
 </body>
 </html>
