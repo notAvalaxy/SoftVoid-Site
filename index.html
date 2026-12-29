@@ -25,7 +25,7 @@ body{
 }
 .stage{display:flex;flex-direction:column;gap:10px;align-items:center}
 #board{
-  --t:max(21px,min(calc((100vw - 410px)/15),calc((100vh - 96px)/17)));
+  --t:max(21px,min(calc((100vw - 410px)/15),calc((100vh - 130px)/17)));
   display:grid;grid-template-columns:repeat(15,var(--t));grid-auto-rows:var(--t);
   border:5px solid var(--edge);border-radius:16px;overflow:hidden;user-select:none;
   touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.08)
@@ -34,13 +34,21 @@ body{
 .c{background:var(--a);cursor:pointer;display:grid;place-items:center;padding:0;border:0;position:relative}
 .c.alt{background:var(--b)}
 .c.inspected{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
+.c.bed-hl{box-shadow:inset 0 0 0 2px rgba(40,107,82,.65)}
 .c svg{width:94%;height:94%;pointer-events:none}
 .status-bar{
-  width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
-  background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px
+  width:100%;max-width:600px;display:flex;flex-direction:column;gap:6px;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13px
 }
+.status-top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
 .status-bar #info{margin:0;color:var(--muted)}
 .status-bar strong{color:var(--ink)}
+#bedDetail{
+  display:none;background:var(--card);border:1px solid var(--line);border-radius:9px;
+  padding:7px 10px;font-size:12.5px;line-height:1.5
+}
+#bedDetail.open{display:block}
+#bedDetail .bd-title{font-weight:700;color:var(--accent);margin-bottom:2px}
 
 aside{
   width:348px;max-width:100%;background:var(--paper);border:1px solid var(--line);
@@ -174,8 +182,11 @@ aside{
 <body>
 <div class="stage">
   <div class="status-bar">
-    <p id="info" aria-live="polite">8-way parent breeding · 4-way orthogonal spawns · stock-aware optimizer.</p>
-    <strong id="coverage">0 / 48 recipes</strong>
+    <div class="status-top">
+      <p id="info" aria-live="polite">Tap a selected color again to deselect and inspect beds.</p>
+      <strong id="coverage">0 / 48 recipes</strong>
+    </div>
+    <div id="bedDetail" aria-live="polite"></div>
   </div>
   <div id="board" role="grid" aria-label="15 by 17 flower garden"></div>
 </div>
@@ -202,7 +213,7 @@ aside{
   <div id="sw" role="group" aria-label="Flower colors"></div>
 
   <div class="tools">
-    <button id="toolSelect" class="tool-btn" type="button" aria-pressed="true">⌖ Select</button>
+    <button id="toolSelect" class="tool-btn" type="button" aria-pressed="true">⌖ Inspect bed</button>
     <button id="toolErase" class="tool-btn" type="button" aria-pressed="false">⌫ Eraser</button>
   </div>
 
@@ -212,7 +223,7 @@ aside{
     <h2>✦ Hybrid recipes</h2>
     <span class="badge" id="recipeCount">0/0</span>
   </div>
-  <p class="hint">Tap <strong>+</strong> to plant a pair if you have enough stock.</p>
+  <p class="hint">Tap a selected color again to turn off painting and tap any bed to read all 6 flowers.</p>
   <div id="recipes" class="recipe-list"></div>
 
   <div class="footer-actions">
@@ -264,10 +275,34 @@ const PLAN="001/002 343/434 220/221 333/333 220/221 444/444 001/002 343/434 001/
 const BF=[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12];
 const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
 
-let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
+let g=Array(N).fill(null), speciesIdx=0, colorIdx=null, eraseMode=false, inspected=null, selectedBed=null, at={}, foundSet=new Set();
 let counts={};
 F.forEach((fl,s)=>fl.c.forEach((_,c)=>{counts[`${s}-${c}`]=c<3?6:0;}));
 const getQty=(s,c)=>counts[`${s}-${c}`]||0;
+
+function bedIndexAt(i){
+  const x=i%W, y=(i/W)|0;
+  if(x%4===3||y%3===2)return -1;
+  const col=(x/4)|0, row=(y/3)|0;
+  if(col>=4||row>=6)return -1;
+  return row*4+col;
+}
+function bedSlots(bed){
+  const r0=((bed/4)|0)*3, c0=(bed%4)*4, slots=[];
+  for(let y=0;y<2;y++)for(let x=0;x<3;x++)slots.push((r0+y)*W+(c0+x));
+  return slots;
+}
+function showBedText(bed){
+  selectedBed=bed;
+  const box=$("bedDetail");
+  if(bed<0){box.classList.remove("open");box.innerHTML="";return;}
+  const slots=bedSlots(bed);
+  const fmt=idx=>{const v=g[idx];return v?`${F[v[0]].c[v[1]]} ${F[v[0]].n}`:"Empty";};
+  const top=[fmt(slots[0]),fmt(slots[1]),fmt(slots[2])].join(", ");
+  const bot=[fmt(slots[3]),fmt(slots[4]),fmt(slots[5])].join(", ");
+  box.innerHTML=`<div class="bd-title">Bed ${bed+1} (2×3)</div><div><strong>Top row:</strong> ${top}</div><div><strong>Bottom row:</strong> ${bot}</div>`;
+  box.classList.add("open");
+}
 
 function flower(s,c){
   const f=F[s];let h="";
@@ -340,9 +375,7 @@ function buildOptimizedLayout(){
     const kA=`${cand.s}-${cand.a}`, kB=`${cand.s}-${cand.b}`;
     if(cand.a===cand.b){if((pool[kA]||0)<2)continue;}
     else{if((pool[kA]||0)<1||(pool[kB]||0)<1)continue;}
-    const r0=(bedsUsed/4|0)*3, c0=(bedsUsed%4)*4;
-    const slots=[];
-    for(let y=0;y<2;y++)for(let x=0;x<3;x++)slots.push((r0+y)*W+(c0+x));
+    const slots=bedSlots(bedsUsed);
     const pat=[cand.a,cand.b,cand.a,cand.b,cand.a,cand.b];
     let used=0;
     for(let idx=0;idx<6;idx++){
@@ -353,17 +386,20 @@ function buildOptimizedLayout(){
   }
   const rem=Object.values(pool).reduce((a,b)=>a+b,0);
   $("info").textContent=`Optimized ${bedsUsed} beds using ${placed} flowers (${rem} stock left).`;
+  if(selectedBed!==null&&selectedBed>=0)showBedText(selectedBed);
 }
 
 function renderPicker(){
   const f=F[speciesIdx];
-  $("pickerCurrent").innerHTML=`${flower(speciesIdx,colorIdx)}<span>${f.n}</span>`;
+  $("pickerCurrent").innerHTML=`${flower(speciesIdx,colorIdx===null?0:colorIdx)}<span>${f.n}</span>`;
   $("speciesMenu").innerHTML=F.map((fl,i)=>`<button type="button" role="option" aria-selected="${i===speciesIdx}" data-s="${i}">${flower(i,0)}<span>${fl.n}</span></button>`).join("");
 }
 
 function renderSwatches(){
   const f=F[speciesIdx];
-  $("sw").innerHTML=f.c.map((name,c)=>`<button type="button" class="swatch" data-c="${c}" aria-pressed="${!eraseMode&&c===colorIdx}">${flower(speciesIdx,c)}<span>${name}</span><span class="qty">×${getQty(speciesIdx,c)}</span></button>`).join("");
+  $("sw").innerHTML=f.c.map((name,c)=>`<button type="button" class="swatch" data-c="${c}" aria-pressed="${!eraseMode&&colorIdx===c}">${flower(speciesIdx,c)}<span>${name}</span><span class="qty">×${getQty(speciesIdx,c)}</span></button>`).join("");
+  $("toolSelect").setAttribute("aria-pressed",String(!eraseMode&&colorIdx===null));
+  $("toolErase").setAttribute("aria-pressed",String(eraseMode));
 }
 
 function renderRecipes(){
@@ -427,12 +463,14 @@ const cells=[...Array(N)].map((_,i)=>{
 function draw(){
   const res=analyse();
   at=res.at;foundSet=res.found;
+  const hlSet=selectedBed!==null&&selectedBed>=0?new Set(bedSlots(selectedBed)):new Set();
   cells.forEach((b,i)=>{
     const v=g[i];
     const label=v?`${F[v[0]].c[v[1]]} ${F[v[0]].n}`:at[i]?`Can grow: ${[...at[i]].join(", ")}`:"Empty";
     b.innerHTML=v?flower(...v):at[i]?sprout:"";
     b.title=label;b.setAttribute("aria-label",label);
     b.classList.toggle("inspected",i===inspected);
+    b.classList.toggle("bed-hl",hlSet.has(i));
   });
   renderSwatches();renderRecipes();updateSummary();
   try{
@@ -448,13 +486,12 @@ function loadPreset(){
 
 function plantPair(a,b){
   for(let bed=0;bed<24;bed++){
-    const r0=(bed/4|0)*3, c0=(bed%4)*4;
-    const coords=[];
-    for(let y=0;y<2;y++)for(let x=0;x<3;x++)coords.push((r0+y)*W+(c0+x));
+    const coords=bedSlots(bed);
     if(coords.every(idx=>!g[idx])){
       const pat=[a,b,a,b,a,b];
       pat.forEach((col,idx)=>{g[coords[idx]]=[speciesIdx,col];});
       inspected=coords[0];
+      showBedText(bed);
       $("info").textContent=`Planted ${F[speciesIdx].c[a]} & ${F[speciesIdx].c[b]} in bed ${bed+1}.`;
       draw();return;
     }
@@ -469,8 +506,7 @@ $("pickerBtn").addEventListener("click",e=>{
 });
 $("speciesMenu").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-s]");if(!btn)return;
-  speciesIdx=+btn.dataset.s;colorIdx=0;eraseMode=false;
-  $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
+  speciesIdx=+btn.dataset.s;colorIdx=null;eraseMode=false;
   $("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");
   renderPicker();draw();
 });
@@ -480,14 +516,31 @@ document.addEventListener("click",e=>{
   }
 });
 
+// Tap the already-selected color again to deselect it (Inspect mode)
 $("sw").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-c]");if(!btn)return;
-  colorIdx=+btn.dataset.c;eraseMode=false;
-  $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
+  const c=+btn.dataset.c;
+  if(!eraseMode&&colorIdx===c){
+    colorIdx=null;
+    $("info").textContent="Nothing selected — tap any bed to view all 6 flowers.";
+  }else{
+    colorIdx=c;eraseMode=false;
+    $("info").textContent=`Selected ${F[speciesIdx].c[c]} ${F[speciesIdx].n}. Tap or drag to paint.`;
+  }
   renderSwatches();
 });
-$("toolSelect").addEventListener("click",()=>{eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();});
-$("toolErase").addEventListener("click",()=>{eraseMode=true;$("toolSelect").setAttribute("aria-pressed","false");$("toolErase").setAttribute("aria-pressed","true");renderSwatches();});
+
+$("toolSelect").addEventListener("click",()=>{
+  colorIdx=null;eraseMode=false;
+  $("info").textContent="Inspect mode — tap any bed to view all 6 flowers.";
+  renderSwatches();
+});
+$("toolErase").addEventListener("click",()=>{
+  eraseMode=true;colorIdx=null;
+  $("info").textContent="Eraser active — tap or drag to clear tiles.";
+  renderSwatches();
+});
+
 $("modeCustom").addEventListener("click",()=>{$("modeCustom").setAttribute("aria-pressed","true");$("modeOpt").setAttribute("aria-pressed","false");});
 $("modeOpt").addEventListener("click",()=>{$("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");buildOptimizedLayout();draw();});
 
@@ -517,26 +570,41 @@ $("invGenerate").addEventListener("click",()=>{
 $("recipes").addEventListener("click",e=>{const btn=e.target.closest("button.add-btn");if(!btn||btn.disabled)return;plantPair(+btn.dataset.a,+btn.dataset.b);});
 
 let painting=false;
-function paintCell(cell){
+function interactCell(cell){
   const i=+cell.dataset.i;
   inspected=i;
-  if(!g[i]&&at[i])$("info").textContent=cell.title;
+  if(!eraseMode&&colorIdx===null){
+    const bed=bedIndexAt(i);
+    if(bed>=0){
+      showBedText(bed);
+      $("info").textContent=`Viewing Bed ${bed+1} — tap a color to paint again.`;
+    }else{
+      showBedText(-1);
+      $("info").textContent=cell.title;
+    }
+    draw();
+    return;
+  }
   g[i]=eraseMode?null:[speciesIdx,colorIdx];
+  if(selectedBed!==null&&selectedBed>=0)showBedText(selectedBed);
   draw();
 }
+
 $("board").addEventListener("pointerdown",e=>{
   const cell=e.target.closest(".c");if(!cell||e.button)return;
-  e.preventDefault();painting=true;paintCell(cell);
+  e.preventDefault();
+  painting=(eraseMode||colorIdx!==null);
+  interactCell(cell);
 });
 $("board").addEventListener("pointerover",e=>{
   const cell=e.target.closest(".c");if(!cell)return;
-  if(painting)paintCell(cell);
-  else $("info").textContent=cell.title;
+  if(painting&&(eraseMode||colorIdx!==null))interactCell(cell);
+  else if(selectedBed===null||selectedBed<0)$("info").textContent=cell.title;
 });
 window.addEventListener("pointerup",()=>{painting=false;});
 
-$("reset").addEventListener("click",()=>{loadPreset();draw();});
-$("clear").addEventListener("click",()=>{g=Array(N).fill(null);inspected=null;draw();});
+$("reset").addEventListener("click",()=>{loadPreset();if(selectedBed!==null&&selectedBed>=0)showBedText(selectedBed);draw();});
+$("clear").addEventListener("click",()=>{g=Array(N).fill(null);inspected=null;showBedText(-1);draw();});
 
 loadPreset();
 try{
