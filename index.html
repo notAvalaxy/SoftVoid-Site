@@ -7,13 +7,13 @@
 <style>
 :root{
   --bg:#f4f7ee;--paper:#fbfaf2;--card:#f3f1e4;--ink:#243b2c;--muted:#5c6f60;
-  --accent:#286b52;--accent-soft:#dfece4;--line:#d9d5c3;
+  --accent:#286b52;--accent-soft:#dfece4;--line:#d9d5c3;--warn:#a66314;--warn-soft:#fbf0dd;
   --a:#c9e79a;--b:#b8dd86;--edge:#88b260;color-scheme:light dark
 }
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#141d17;--paper:#1c2820;--card:#243329;--ink:#e5efe7;--muted:#9db1a2;
-    --accent:#4ba37e;--accent-soft:#223a2f;--line:#34483a;
+    --accent:#4ba37e;--accent-soft:#223a2f;--line:#34483a;--warn:#f0b35e;--warn-soft:#3a2b17;
     --a:#5d7d45;--b:#53723d;--edge:#88b260
   }
 }
@@ -48,11 +48,15 @@ body{
   padding:7px 10px;font-size:12.5px;line-height:1.5
 }
 #bedDetail.open{display:block}
-#bedDetail .bd-title{font-weight:700;color:var(--accent);margin-bottom:2px}
+#bedDetail .bd-title{font-weight:700;color:var(--accent);margin-bottom:2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.shared-pill{
+  font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;
+  background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)
+}
 
 aside{
   width:348px;max-width:100%;background:var(--paper);border:1px solid var(--line);
-  border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;
+  border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:11px;
   box-shadow:0 10px 28px rgba(0,0,0,.08)
 }
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);padding:4px;border-radius:12px;gap:4px}
@@ -61,6 +65,13 @@ aside{
   padding:9px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
 }
 .seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+
+.opt-toggles{
+  display:flex;flex-direction:column;gap:5px;padding:8px 10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:12px
+}
+.opt-toggles label{display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none}
+.opt-toggles input{accent-color:var(--accent);margin:0}
 
 .inv-btn{
   width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line);
@@ -117,7 +128,7 @@ aside{
 .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700}
 .hint{margin:0;font-size:12px;color:var(--muted)}
 
-.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:260px;overflow:auto;padding-right:2px}
+.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:240px;overflow:auto;padding-right:2px}
 .recipe-row{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px
@@ -197,6 +208,11 @@ aside{
     <button id="modeOpt" type="button" aria-pressed="false">✦ Optimized</button>
   </div>
 
+  <div class="opt-toggles">
+    <label><input type="checkbox" id="keepExisting" checked> Keep existing beds (minimal shuffle)</label>
+    <label><input type="checkbox" id="allowShared"> Allow cross-species shared beds</label>
+  </div>
+
   <button id="openInv" class="inv-btn" type="button">
     <span>❀ My flower stock</span>
     <span id="invSummary">0 total</span>
@@ -223,7 +239,7 @@ aside{
     <h2>✦ Hybrid recipes</h2>
     <span class="badge" id="recipeCount">0/0</span>
   </div>
-  <p class="hint">Tap a selected color again to turn off painting and tap any bed to read all 6 flowers.</p>
+  <p class="hint">Tap a selected color again to inspect any bed and see all 6 flowers.</p>
   <div id="recipes" class="recipe-list"></div>
 
   <div class="footer-actions">
@@ -243,7 +259,7 @@ aside{
     </div>
     <div class="dlg-body" id="invBody"></div>
     <div class="dlg-foot">
-      <span class="hint">The optimizer deducts quantities as it populates your 24 beds.</span>
+      <span class="hint">Optimizer respects your toggles (minimal shuffle &amp; opt-in shared beds).</span>
       <div style="display:flex;gap:8px">
         <button type="button" class="ghost-btn" id="invClose">Close</button>
         <button type="button" class="primary-btn" id="invGenerate">Optimize with stock</button>
@@ -297,10 +313,13 @@ function showBedText(bed){
   const box=$("bedDetail");
   if(bed<0){box.classList.remove("open");box.innerHTML="";return;}
   const slots=bedSlots(bed);
+  const speciesSet=new Set();
+  slots.forEach(idx=>{if(g[idx])speciesSet.add(g[idx][0]);});
+  const isShared=speciesSet.size>1;
   const fmt=idx=>{const v=g[idx];return v?`${F[v[0]].c[v[1]]} ${F[v[0]].n}`:"Empty";};
   const top=[fmt(slots[0]),fmt(slots[1]),fmt(slots[2])].join(", ");
   const bot=[fmt(slots[3]),fmt(slots[4]),fmt(slots[5])].join(", ");
-  box.innerHTML=`<div class="bd-title">Bed ${bed+1} (2×3)</div><div><strong>Top row:</strong> ${top}</div><div><strong>Bottom row:</strong> ${bot}</div>`;
+  box.innerHTML=`<div class="bd-title">Bed ${bed+1} (2×3)${isShared?' <span class="shared-pill">Shared bed</span>':""}</div><div><strong>Top row:</strong> ${top}</div><div><strong>Bottom row:</strong> ${bot}</div>`;
   box.classList.add("open");
 }
 
@@ -326,14 +345,14 @@ function adj8(i){
   return out;
 }
 
-function analyse(){
+function analyse(boardState=g){
   const map={},found=new Set();
   for(let i=0;i<N;i++){
-    if(!g[i])continue;
+    if(!boardState[i])continue;
     for(const j of adj8(i)){
-      if(j<=i||!g[j]||g[j][0]!==g[i][0])continue;
-      const s=g[i][0],a=g[i][1],b=g[j][1];
-      const spawnTiles=[...new Set([...ortho(i),...ortho(j)])].filter(e=>!g[e]);
+      if(j<=i||!boardState[j]||boardState[j][0]!==boardState[i][0])continue;
+      const s=boardState[i][0],a=boardState[i][1],b=boardState[j][1];
+      const spawnTiles=[...new Set([...ortho(i),...ortho(j)])].filter(e=>!boardState[e]);
       if(!spawnTiles.length)continue;
       let matched=false;
       F[s].r.forEach(([x,y,z],k)=>{
@@ -356,11 +375,42 @@ function analyse(){
 }
 
 function buildOptimizedLayout(){
-  g=Array(N).fill(null);
-  const pool={...counts}, candidates=[];
+  const keepExisting=$("keepExisting").checked;
+  const allowShared=$("allowShared").checked;
+  const next=Array(N).fill(null);
+  const pool={...counts};
+  const alreadyCovered=new Set();
+  let keptBeds=0;
+
+  // Pass 1: Keep existing valid beds to minimize shuffling
+  if(keepExisting){
+    for(let bed=0;bed<24;bed++){
+      const slots=bedSlots(bed);
+      const present=slots.filter(idx=>g[idx]);
+      if(present.length<2)continue;
+      const needed={};
+      present.forEach(idx=>{
+        const key=`${g[idx][0]}-${g[idx][1]}`;
+        needed[key]=(needed[key]||0)+1;
+      });
+      const canAfford=Object.entries(needed).every(([k,v])=>(pool[k]||0)>=v);
+      if(!canAfford)continue;
+      present.forEach(idx=>{
+        next[idx]=[...g[idx]];
+        pool[`${g[idx][0]}-${g[idx][1]}`]--;
+      });
+      keptBeds++;
+    }
+    const existingRes=analyse(next);
+    existingRes.found.forEach(k=>alreadyCovered.add(k));
+  }
+
+  // Score candidate recipes not yet covered
+  const candidates=[];
   F.forEach((f,s)=>{
     f.r.forEach(([a,b,out],k)=>{
-      if((pool[`${s}-${a}`]||0)<1||(pool[`${s}-${b}`]||0)<1)return;
+      if(alreadyCovered.has(`${s}-${k}`))return;
+      if(a===b?(pool[`${s}-${a}`]||0)<2:((pool[`${s}-${a}`]||0)<1||(pool[`${s}-${b}`]||0)<1))return;
       const isHybrid=a!==b;
       const unlocksTarget=getQty(s,out)===0;
       const feedsLater=f.r.some(([x,y])=>x===out||y===out);
@@ -369,23 +419,69 @@ function buildOptimizedLayout(){
     });
   });
   candidates.sort((x,y)=>y.score-x.score);
-  let bedsUsed=0, placed=0;
+
+  let addedPairs=0, placed=0;
+
+  // Helper to place a pair into 2+ empty slots of a specific bed
+  function tryPlaceInBed(bed, cand){
+    const slots=bedSlots(bed);
+    const emptySlots=slots.filter(idx=>!next[idx]);
+    if(emptySlots.length<2)return false;
+    const kA=`${cand.s}-${cand.a}`, kB=`${cand.s}-${cand.b}`;
+    if(cand.a===cand.b){if((pool[kA]||0)<2)return false;}
+    else{if((pool[kA]||0)<1||(pool[kB]||0)<1)return false;}
+
+    // If bed already has flowers and cross-species sharing is OFF, require same species
+    if(!allowShared){
+      const existingSpecies=slots.filter(idx=>next[idx]).map(idx=>next[idx][0]);
+      if(existingSpecies.length&&existingSpecies.some(sp=>sp!==cand.s))return false;
+    }
+
+    // Place alternating pattern into available empty slots (up to 6)
+    const pat=[cand.a,cand.b,cand.a,cand.b,cand.a,cand.b];
+    let used=0;
+    for(let idx=0;idx<emptySlots.length;idx++){
+      const col=pat[idx];
+      const key=`${cand.s}-${col}`;
+      if((pool[key]||0)>0){
+        next[emptySlots[idx]]=[cand.s,col];
+        pool[key]--;
+        used++;
+        placed++;
+      }
+    }
+    return used>=2;
+  }
+
+  // Pass 2: Fill partially occupied beds first (if sharing allowed / same species), then empty beds
   for(const cand of candidates){
-    if(bedsUsed>=24)break;
     const kA=`${cand.s}-${cand.a}`, kB=`${cand.s}-${cand.b}`;
     if(cand.a===cand.b){if((pool[kA]||0)<2)continue;}
     else{if((pool[kA]||0)<1||(pool[kB]||0)<1)continue;}
-    const slots=bedSlots(bedsUsed);
-    const pat=[cand.a,cand.b,cand.a,cand.b,cand.a,cand.b];
-    let used=0;
-    for(let idx=0;idx<6;idx++){
-      const key=`${cand.s}-${pat[idx]}`;
-      if((pool[key]||0)>0){g[slots[idx]]=[cand.s,pat[idx]];pool[key]--;used++;placed++;}
+
+    let placedThis=false;
+    // Try partial beds first when sharing is enabled
+    if(allowShared){
+      for(let bed=0;bed<24;bed++){
+        const slots=bedSlots(bed);
+        const occ=slots.filter(idx=>next[idx]).length;
+        if(occ>0&&occ<=4&&tryPlaceInBed(bed,cand)){placedThis=true;break;}
+      }
     }
-    if(used>=2)bedsUsed++;
+    // Otherwise use completely empty beds
+    if(!placedThis){
+      for(let bed=0;bed<24;bed++){
+        const slots=bedSlots(bed);
+        if(slots.every(idx=>!next[idx])&&tryPlaceInBed(bed,cand)){placedThis=true;break;}
+      }
+    }
+    if(placedThis)addedPairs++;
   }
+
+  g=next;
   const rem=Object.values(pool).reduce((a,b)=>a+b,0);
-  $("info").textContent=`Optimized ${bedsUsed} beds using ${placed} flowers (${rem} stock left).`;
+  const modeNote=keepExisting?`Kept ${keptBeds} existing bed(s), added ${addedPairs} new pair(s)`:`Rebuilt with ${addedPairs} pair(s)`;
+  $("info").textContent=`${modeNote} (${placed} new flowers placed, ${rem} stock left).`;
   if(selectedBed!==null&&selectedBed>=0)showBedText(selectedBed);
 }
 
@@ -485,18 +581,21 @@ function loadPreset(){
 }
 
 function plantPair(a,b){
+  const allowShared=$("allowShared").checked;
   for(let bed=0;bed<24;bed++){
     const coords=bedSlots(bed);
-    if(coords.every(idx=>!g[idx])){
+    const empty=coords.filter(idx=>!g[idx]);
+    if(empty.length<2)continue;
+    if(empty.length===6||allowShared){
       const pat=[a,b,a,b,a,b];
-      pat.forEach((col,idx)=>{g[coords[idx]]=[speciesIdx,col];});
-      inspected=coords[0];
+      empty.forEach((cellIdx,i)=>{g[cellIdx]=[speciesIdx,pat[i]];});
+      inspected=empty[0];
       showBedText(bed);
       $("info").textContent=`Planted ${F[speciesIdx].c[a]} & ${F[speciesIdx].c[b]} in bed ${bed+1}.`;
       draw();return;
     }
   }
-  $("info").textContent="No empty 2×3 bed left—clear a bed first.";
+  $("info").textContent="No open bed space left—clear a bed or enable shared beds.";
 }
 
 $("pickerBtn").addEventListener("click",e=>{
@@ -516,7 +615,6 @@ document.addEventListener("click",e=>{
   }
 });
 
-// Tap the already-selected color again to deselect it (Inspect mode)
 $("sw").addEventListener("click",e=>{
   const btn=e.target.closest("button[data-c]");if(!btn)return;
   const c=+btn.dataset.c;
