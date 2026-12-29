@@ -3,48 +3,247 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A single-file flower bed planner for breeding flowers by colour.">
-<meta name="theme-color" content="#fffdf5">
-<title>Flower bed planner</title>
+<title>Petit Planet — Flower Bed Planner</title>
 <style>
-:root{--bg:#fffdf5;--ink:#27402a;--a:#c9e79a;--b:#b8dd86;--edge:#88b260;--panel:#eef6dd;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#172019;--ink:#e6f0dc;--a:#5d7d45;--b:#53723d;--edge:#88b260;--panel:#223025}}
+:root{
+  --bg:#f4f7ee;--paper:#fbfaf2;--card:#f3f1e4;--ink:#243b2c;--muted:#5c6f60;
+  --accent:#286b52;--accent-soft:#dfece4;--line:#d9d5c3;
+  --a:#c9e79a;--b:#b8dd86;--edge:#88b260;color-scheme:light dark
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#141d17;--paper:#1c2820;--card:#243329;--ink:#e5efe7;--muted:#9db1a2;
+    --accent:#4ba37e;--accent-soft:#223a2f;--line:#34483a;
+    --a:#5d7d45;--b:#53723d;--edge:#88b260
+  }
+}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 "Trebuchet MS",system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:16px;padding:12px;justify-content:center;align-items:flex-start}
-#board{--t:max(21px,min(calc((100vw - 360px)/15),calc((100vh - 50px)/17)));display:grid;grid-template-columns:repeat(15,var(--t));grid-auto-rows:var(--t);border:5px solid var(--edge);border-radius:14px;overflow:hidden;user-select:none}
-@media(max-width:700px){#board{--t:calc((100vw - 36px)/15)}}
-.c{background:var(--a);cursor:pointer;display:grid;place-items:center;padding:0;border:0}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.45 "Trebuchet MS",system-ui,-apple-system,sans-serif;
+  display:flex;flex-wrap:wrap;gap:18px;padding:16px;justify-content:center;align-items:flex-start
+}
+.stage{display:flex;flex-direction:column;gap:10px;align-items:center}
+#board{
+  --t:max(21px,min(calc((100vw - 410px)/15),calc((100vh - 96px)/17)));
+  display:grid;grid-template-columns:repeat(15,var(--t));grid-auto-rows:var(--t);
+  border:5px solid var(--edge);border-radius:16px;overflow:hidden;user-select:none;
+  touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.08)
+}
+@media(max-width:780px){#board{--t:calc((100vw - 38px)/15)}}
+.c{background:var(--a);cursor:pointer;display:grid;place-items:center;padding:0;border:0;position:relative}
 .c.alt{background:var(--b)}
-.c svg{width:96%;height:96%;pointer-events:none}
-aside{width:310px;max-width:100%;background:var(--panel);border-radius:12px;padding:12px}
-h1{font-size:20px;margin:0 0 8px}
-select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:8px;padding:5px 9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-select{width:100%}
-#sw{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
-#sw button{width:66px;padding:3px;font-size:11px;line-height:1.2}
-#sw svg{width:34px;height:34px;display:block;margin:auto}
-[aria-pressed=true]{outline:3px solid var(--ink)}
-button:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.c:focus-visible{outline-offset:-3px}
-#info{min-height:3em}
-ul{max-height:30vh;overflow:auto;padding-left:18px;margin:4px 0}
+.c.inspected{outline:2px solid var(--accent);outline-offset:-2px;z-index:2}
+.c svg{width:94%;height:94%;pointer-events:none}
+.status-bar{
+  width:100%;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px
+}
+.status-bar #info{margin:0;color:var(--muted)}
+.status-bar strong{color:var(--ink)}
+
+aside{
+  width:348px;max-width:100%;background:var(--paper);border:1px solid var(--line);
+  border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px;
+  box-shadow:0 10px 28px rgba(0,0,0,.08)
+}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);padding:4px;border-radius:12px;gap:4px}
+.seg button{
+  border:0;background:transparent;color:var(--ink);font:600 13px/1 inherit;
+  padding:9px 10px;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
+}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+
+.inv-btn{
+  width:100%;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line);
+  border-radius:12px;padding:9px 12px;font:700 13px/1.2 inherit;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between
+}
+.inv-btn:hover{background:var(--accent);color:#fff}
+
+.picker-wrap{position:relative}
+.picker-btn{
+  width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;
+  color:var(--ink);font:600 15px/1.2 inherit;cursor:pointer
+}
+.picker-btn .left{display:flex;align-items:center;gap:10px}
+.picker-btn svg{width:28px;height:28px;flex:none}
+.menu{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;
+  background:var(--paper);border:1px solid var(--line);border-radius:12px;
+  max-height:260px;overflow:auto;padding:4px;box-shadow:0 12px 28px rgba(0,0,0,.16);display:none
+}
+.menu.open{display:block}
+.menu button{
+  width:100%;border:0;background:transparent;color:var(--ink);text-align:left;
+  padding:7px 10px;border-radius:8px;cursor:pointer;display:flex;align-items:center;gap:10px;font:inherit
+}
+.menu button:hover,.menu button[aria-selected=true]{background:var(--accent-soft)}
+.menu svg{width:22px;height:22px;flex:none}
+
+#sw{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.swatch{
+  position:relative;border:1.5px solid var(--line);background:var(--card);border-radius:12px;
+  padding:8px 6px;cursor:pointer;color:var(--ink);font:600 11px/1.2 inherit;
+  display:flex;flex-direction:column;align-items:center;gap:4px
+}
+.swatch svg{width:38px;height:38px}
+.swatch[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.swatch[aria-pressed=true]::after{
+  content:"✓";position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:999px;
+  background:var(--accent);color:#fff;font-size:11px;display:grid;place-items:center
+}
+.swatch .qty{font-size:10px;color:var(--muted)}
+
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool-btn{
+  background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 10px;
+  color:var(--ink);font:600 13px/1 inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px
+}
+.tool-btn[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+
+.divider{border:0;border-top:1.5px dashed var(--line);margin:2px 0}
+.recipes-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.recipes-head h2{margin:0;font-size:16px;display:flex;align-items:center;gap:6px}
+.badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:700}
+.hint{margin:0;font-size:12px;color:var(--muted)}
+
+.recipe-list{display:flex;flex-direction:column;gap:7px;max-height:260px;overflow:auto;padding-right:2px}
+.recipe-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 10px
+}
+.recipe-row.covered{border-color:var(--accent)}
+.recipe-row.locked{opacity:.65}
+.recipe-meta{display:flex;align-items:center;gap:10px;min-width:0}
+.recipe-meta svg{width:34px;height:34px;flex:none}
+.recipe-title{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recipe-sub{font-size:11.5px;color:var(--muted)}
+.add-btn{
+  width:30px;height:30px;border-radius:999px;border:0;background:var(--accent-soft);
+  color:var(--accent);font:700 18px/1 inherit;cursor:pointer;flex:none
+}
+.add-btn:hover:not(:disabled){background:var(--accent);color:#fff}
+.add-btn:disabled{opacity:.35;cursor:not-allowed}
+
+.footer-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ghost-btn{
+  flex:1;background:transparent;border:1px solid var(--line);border-radius:10px;
+  padding:7px 10px;color:var(--muted);font:600 12px/1 inherit;cursor:pointer
+}
+.ghost-btn:hover{color:var(--ink);border-color:var(--accent)}
+
+.overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.5);
+  display:none;align-items:center;justify-content:center;padding:16px
+}
+.overlay.open{display:flex}
+.modal-card{
+  width:min(780px,100%);max-height:86vh;border:1px solid var(--line);border-radius:18px;
+  background:var(--paper);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 20px 50px rgba(0,0,0,.35)
+}
+.dlg-head,.dlg-foot{
+  display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;
+  padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line)
+}
+.dlg-foot{border-top:1px solid var(--line);border-bottom:0}
+.dlg-body{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.species-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
+.species-card-head{font-weight:700;margin-bottom:8px}
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:8px}
+.qty-row{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:12px
+}
+.qty-controls{display:flex;align-items:center;gap:4px}
+.qty-controls input{
+  width:48px;padding:3px 5px;border-radius:6px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font:600 12px/1 inherit;text-align:center
+}
+.mini-btn{
+  border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;
+  padding:2px 6px;font:600 11px/1.2 inherit;cursor:pointer
+}
+.primary-btn{
+  background:var(--accent);color:#fff;border:0;border-radius:10px;padding:8px 14px;font:700 13px/1 inherit;cursor:pointer
+}
 </style>
 </head>
 <body>
-<div id="board"></div>
+<div class="stage">
+  <div class="status-bar">
+    <p id="info" aria-live="polite">8-way parent breeding · 4-way orthogonal spawns · stock-aware optimizer.</p>
+    <strong id="coverage">0 / 48 recipes</strong>
+  </div>
+  <div id="board" role="grid" aria-label="15 by 17 flower garden"></div>
+</div>
+
 <aside>
-<h1>Flower bed planner</h1>
-<select id="sp" aria-label="Flower"></select>
-<div id="sw"></div>
-<button type="button" id="reset">Load my 24 beds</button> <button type="button" id="clear">Clear all</button>
-<p id="info" aria-live="polite">Pick a color, then click or drag on the garden. Hover or tap a sprout to see what can grow there.</p>
-<strong id="mt"></strong>
-<ul id="miss"></ul>
-<noscript><p>This planner needs JavaScript enabled.</p></noscript>
+  <div class="seg" role="group" aria-label="Planner mode">
+    <button id="modeCustom" type="button" aria-pressed="true">✎ Custom</button>
+    <button id="modeOpt" type="button" aria-pressed="false">✦ Optimized</button>
+  </div>
+
+  <button id="openInv" class="inv-btn" type="button">
+    <span>❀ My flower stock</span>
+    <span id="invSummary">0 total</span>
+  </button>
+
+  <div class="picker-wrap">
+    <button id="pickerBtn" class="picker-btn" type="button" aria-expanded="false" aria-controls="speciesMenu">
+      <span class="left" id="pickerCurrent"></span>
+      <span aria-hidden="true">▾</span>
+    </button>
+    <div id="speciesMenu" class="menu" role="listbox" aria-label="Select flower species"></div>
+  </div>
+
+  <div id="sw" role="group" aria-label="Flower colors"></div>
+
+  <div class="tools">
+    <button id="toolSelect" class="tool-btn" type="button" aria-pressed="true">⌖ Select</button>
+    <button id="toolErase" class="tool-btn" type="button" aria-pressed="false">⌫ Eraser</button>
+  </div>
+
+  <hr class="divider">
+
+  <div class="recipes-head">
+    <h2>✦ Hybrid recipes</h2>
+    <span class="badge" id="recipeCount">0/0</span>
+  </div>
+  <p class="hint">Tap <strong>+</strong> to plant a pair if you have enough stock.</p>
+  <div id="recipes" class="recipe-list"></div>
+
+  <div class="footer-actions">
+    <button id="reset" class="ghost-btn" type="button">Preset 24 beds</button>
+    <button id="clear" class="ghost-btn" type="button">Clear all</button>
+  </div>
 </aside>
+
+<div id="invOverlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="invTitle">
+  <div class="modal-card">
+    <div class="dlg-head">
+      <strong id="invTitle">Enter your flower quantities</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="ghost-btn" id="invBase6">+6 base each</button>
+        <button type="button" class="ghost-btn" id="invClear">Zero all</button>
+      </div>
+    </div>
+    <div class="dlg-body" id="invBody"></div>
+    <div class="dlg-foot">
+      <span class="hint">The optimizer deducts quantities as it populates your 24 beds.</span>
+      <div style="display:flex;gap:8px">
+        <button type="button" class="ghost-btn" id="invClose">Close</button>
+        <button type="button" class="primary-btn" id="invGenerate">Optimize with stock</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
+(function(){
 const C={Teal:"#2bb3a8",White:"#fbf7ee",Yellow:"#ffd21f",Lime:"#a8e03a","Pastel Pink":"#ffc2d4",Violet:"#8052d9",Pink:"#ff7fae",Blue:"#3f7fe0",Mauve:"#b77ab0",Cream:"#ffeab0","Black Velvet":"#3a1830","Golden Yellow":"#f4a300",Green:"#57a83c",Red:"#e8413c",Tangerine:"#ff8a1f",Purple:"#9b4fc4",Russet:"#a5482a",Blush:"#f3928f",Sunset:"#ff6a45",Orange:"#ff9a26",Canary:"#fff04a","Sky Blue":"#8fd0ff",Frostwhite:"#dff6ff",Fuchsia:"#d9269a",Alpenglow:"#ff7d8e",Amberglow:"#e99510",Amethyst:"#8f63d2","Blue Ice":"#bfe6f5","Baby Blue":"#a9cbf5",Primrose:"#f6ee8c",Twilight:"#4d4a9e",Dusty:"#b39aa5",Nightstar:"#232a63",Saffron:"#f7b21c","Jade Gold":"#b9c94a",Champagne:"#efd9b0",Coral:"#ff7760","Rose Pink":"#f0528c",Starlace:"#cdb8ff"};
-// name, colors, recipes (parent, parent, result), petals, petal width, petal length
 const F=[
 ["Daisy","Teal,White,Yellow,Lime,Pastel Pink,Violet","003 124 345",14,6,21],
 ["Mooncycle Rose","Pink,Blue,Teal,Mauve,Cream,Black Velvet","013 224 335",5,17,19],
@@ -60,149 +259,294 @@ const F=[
 ["Canna","Orange,Red,Yellow,Blush,Saffron,Jade Gold,Champagne","013 224 445 356",3,18,23],
 ["Bellflower","White,Teal,Yellow,Coral,Sky Blue,Rose Pink,Starlace","003 124 325 456",5,12,22]
 ].map(([n,c,r,p,w,l])=>({n,c:c.split(","),r:r.split(" ").map(x=>[...x].map(Number)),p,w,l}));
-const TOTAL_RECIPES = F.reduce((sum, f) => sum + f.r.length, 0);
 
-// Preset: 24 beds, each a 3-wide x 2-tall block written as "row1/row2",
-// where each digit is a colour index for that bed's species. Beds are laid
-// out 4 across and 6 down, separated by one empty row/column.
 const PLAN="001/002 343/434 220/221 333/333 220/221 444/444 001/002 343/434 001/002 333/333 220/221 444/444 012/012 315/131 012/012 355/052 012/344 204/313 201/203 455/455 024/124 333/555 001/322 444/555".split(" ");
-// BF[n] is the species index for bed n in PLAN.
 const BF=[0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,9,10,10,11,11,12,12];
 const W=15,H=17,N=W*H,$=id=>document.getElementById(id);
-let g,sel=[0,0];
 
-// Flower SVGs are built once per species/colour and reused.
-const flowerCache = new Map();
+let g=Array(N).fill(null), speciesIdx=0, colorIdx=0, eraseMode=false, inspected=null, at={}, foundSet=new Set();
+let counts={};
+F.forEach((fl,s)=>fl.c.forEach((_,c)=>{counts[`${s}-${c}`]=c<3?6:0;}));
+const getQty=(s,c)=>counts[`${s}-${c}`]||0;
+
 function flower(s,c){
- const key = s + ":" + c;
- if (flowerCache.has(key)) return flowerCache.get(key);
- const f = F[s];
- let h = "";
- for (let i = 0; i < f.p; i++) {
-  h += `<ellipse cx="25" cy="${25 - f.l/2}" rx="${f.w/2}" ry="${f.l/2}" transform="rotate(${i * 360 / f.p} 25 25)"/>`;
- }
- const svg = `<svg viewBox="0 0 50 50"><g fill="${C[f.c[c]]}" stroke="#4a3b2a" stroke-width=".8">${h}<circle cx="25" cy="25" r="6" fill="${f.n === "Sunflower" ? "#8a4b22" : "#f2b632"}"/></g></svg>`;
- flowerCache.set(key, svg);
- return svg;
+  const f=F[s];let h="";
+  for(let i=0;i<f.p;i++)h+=`<ellipse cx="25" cy="${25-f.l/2}" rx="${f.w/2}" ry="${f.l/2}" transform="rotate(${i*360/f.p} 25 25)"/>`;
+  return `<svg viewBox="0 0 50 50"><g fill="${C[f.c[c]]}" stroke="#4a3b2a" stroke-width=".9">${h}<circle cx="25" cy="25" r="6" fill="${s==3?"#8a4b22":"#f2b632"}"/></g></svg>`;
 }
 const sprout='<svg viewBox="0 0 50 50"><path d="M25 38V26C13 30 11 18 13 17c9-1 13 3 12 9 0-7 5-11 13-10 1 7-4 13-13 10" fill="#8fce4e" stroke="#35682a" stroke-width="2.5"/></svg>';
-const near=i=>[i%W?i-1:-1,i%W<W-1?i+1:-1,i-W,i+W].filter(j=>j>=0&&j<N);
 
-function analyse(){const at={},found=new Set();
-for(let i=0;i<N;i++){if(!g[i])continue;
- for(const j of near(i)){if(j<i||!g[j]||g[j][0]!=g[i][0])continue;
-  const s=g[i][0],a=g[i][1],b=g[j][1];
-  F[s].r.forEach(([x,y,z],k)=>{if(!((a==x&&b==y)||(a==y&&b==x)))return;
-   for(const e of [...near(i),...near(j)])if(!g[e]){found.add(s+"-"+k);(at[e]=at[e]||new Set()).add(F[s].c[z]+" "+F[s].n)}})}}
-return{at,found}}
+function ortho(i){
+  const x=i%W,y=(i/W)|0,out=[];
+  if(x>0)out.push(i-1);if(x<W-1)out.push(i+1);if(y>0)out.push(i-W);if(y<H-1)out.push(i+W);
+  return out;
+}
+function adj8(i){
+  const x=i%W,y=(i/W)|0,out=[];
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(!dx&&!dy)continue;
+    const nx=x+dx,ny=y+dy;
+    if(nx>=0&&nx<W&&ny>=0&&ny<H)out.push(ny*W+nx);
+  }
+  return out;
+}
 
-const cells=[...Array(N)].map((_,i)=>{const b=document.createElement("button");b.type="button";b.className="c"+((i%W+(i/W|0))%2?" alt":"");b.dataset.i=i;$("board").append(b);return b});
-let at={}, lastLabel=Array(N).fill(null);
+function analyse(){
+  const map={},found=new Set();
+  for(let i=0;i<N;i++){
+    if(!g[i])continue;
+    for(const j of adj8(i)){
+      if(j<=i||!g[j]||g[j][0]!==g[i][0])continue;
+      const s=g[i][0],a=g[i][1],b=g[j][1];
+      const spawnTiles=[...new Set([...ortho(i),...ortho(j)])].filter(e=>!g[e]);
+      if(!spawnTiles.length)continue;
+      let matched=false;
+      F[s].r.forEach(([x,y,z],k)=>{
+        if((a===x&&b===y)||(a===y&&b===x)){
+          matched=true;found.add(`${s}-${k}`);
+          for(const e of spawnTiles)(map[e]=map[e]||new Set()).add(`${F[s].c[z]} ${F[s].n}`);
+        }
+      });
+      if(a===b){
+        for(const e of spawnTiles)(map[e]=map[e]||new Set()).add(`${F[s].c[a]} ${F[s].n} (clone)`);
+      }else if(!matched){
+        for(const e of spawnTiles){
+          (map[e]=map[e]||new Set()).add(`${F[s].c[a]} ${F[s].n} (self)`);
+          (map[e]=map[e]||new Set()).add(`${F[s].c[b]} ${F[s].n} (self)`);
+        }
+      }
+    }
+  }
+  return{at:map,found};
+}
+
+function buildOptimizedLayout(){
+  g=Array(N).fill(null);
+  const pool={...counts}, candidates=[];
+  F.forEach((f,s)=>{
+    f.r.forEach(([a,b,out],k)=>{
+      if((pool[`${s}-${a}`]||0)<1||(pool[`${s}-${b}`]||0)<1)return;
+      const isHybrid=a!==b;
+      const unlocksTarget=getQty(s,out)===0;
+      const feedsLater=f.r.some(([x,y])=>x===out||y===out);
+      const score=(isHybrid?20:0)+(unlocksTarget?10:2)+(feedsLater?5:0);
+      candidates.push({s,a,b,out,k,score});
+    });
+  });
+  candidates.sort((x,y)=>y.score-x.score);
+  let bedsUsed=0, placed=0;
+  for(const cand of candidates){
+    if(bedsUsed>=24)break;
+    const kA=`${cand.s}-${cand.a}`, kB=`${cand.s}-${cand.b}`;
+    if(cand.a===cand.b){if((pool[kA]||0)<2)continue;}
+    else{if((pool[kA]||0)<1||(pool[kB]||0)<1)continue;}
+    const r0=(bedsUsed/4|0)*3, c0=(bedsUsed%4)*4;
+    const slots=[];
+    for(let y=0;y<2;y++)for(let x=0;x<3;x++)slots.push((r0+y)*W+(c0+x));
+    const pat=[cand.a,cand.b,cand.a,cand.b,cand.a,cand.b];
+    let used=0;
+    for(let idx=0;idx<6;idx++){
+      const key=`${cand.s}-${pat[idx]}`;
+      if((pool[key]||0)>0){g[slots[idx]]=[cand.s,pat[idx]];pool[key]--;used++;placed++;}
+    }
+    if(used>=2)bedsUsed++;
+  }
+  const rem=Object.values(pool).reduce((a,b)=>a+b,0);
+  $("info").textContent=`Optimized ${bedsUsed} beds using ${placed} flowers (${rem} stock left).`;
+}
+
+function renderPicker(){
+  const f=F[speciesIdx];
+  $("pickerCurrent").innerHTML=`${flower(speciesIdx,colorIdx)}<span>${f.n}</span>`;
+  $("speciesMenu").innerHTML=F.map((fl,i)=>`<button type="button" role="option" aria-selected="${i===speciesIdx}" data-s="${i}">${flower(i,0)}<span>${fl.n}</span></button>`).join("");
+}
+
+function renderSwatches(){
+  const f=F[speciesIdx];
+  $("sw").innerHTML=f.c.map((name,c)=>`<button type="button" class="swatch" data-c="${c}" aria-pressed="${!eraseMode&&c===colorIdx}">${flower(speciesIdx,c)}<span>${name}</span><span class="qty">×${getQty(speciesIdx,c)}</span></button>`).join("");
+}
+
+function renderRecipes(){
+  const f=F[speciesIdx];
+  let covered=0;
+  $("recipes").innerHTML=f.r.map(([a,b,out],k)=>{
+    const isCovered=foundSet.has(`${speciesIdx}-${k}`);
+    const canBreed=a===b?getQty(speciesIdx,a)>=2:(getQty(speciesIdx,a)>=1&&getQty(speciesIdx,b)>=1);
+    if(isCovered)covered++;
+    const status=isCovered?" · Active":canBreed?" · Ready":" · Low stock";
+    return `<div class="recipe-row ${isCovered?"covered":""} ${canBreed?"":"locked"}">
+      <div class="recipe-meta">
+        ${flower(speciesIdx,out)}
+        <div>
+          <div class="recipe-title">${f.c[out]}</div>
+          <div class="recipe-sub">${f.c[a]} × ${f.c[b]}${status}</div>
+        </div>
+      </div>
+      <button type="button" class="add-btn" ${canBreed?"":"disabled"} data-a="${a}" data-b="${b}">+</button>
+    </div>`;
+  }).join("");
+  $("recipeCount").textContent=`${covered}/${f.r.length}`;
+}
+
+function renderInventory(){
+  $("invBody").innerHTML=F.map((fl,s)=>`
+    <div class="species-card">
+      <div class="species-card-head"><span>${fl.n}</span></div>
+      <div class="inv-grid">
+        ${fl.c.map((name,c)=>{
+          const key=`${s}-${c}`;
+          return `<div class="qty-row">
+            <span>${name}</span>
+            <div class="qty-controls">
+              <button type="button" class="mini-btn" data-add="${key}" data-d="-1">-</button>
+              <input type="number" min="0" data-qty="${key}" value="${counts[key]||0}">
+              <button type="button" class="mini-btn" data-add="${key}" data-d="1">+</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`).join("");
+}
+
+function updateSummary(){
+  const total=Object.values(counts).reduce((a,b)=>a+b,0);
+  $("invSummary").textContent=`${total} total`;
+  const totalRecipes=F.reduce((acc,f)=>acc+f.r.length,0);
+  $("coverage").textContent=`${foundSet.size} / ${totalRecipes} recipes`;
+}
+
+const cells=[...Array(N)].map((_,i)=>{
+  const b=document.createElement("button");
+  b.type="button";
+  b.className="c"+((i%W+(i/W|0))%2?" alt":"");
+  b.dataset.i=i;
+  $("board").append(b);
+  return b;
+});
 
 function draw(){
- const r=analyse(); at=r.at;
- cells.forEach((b,i)=>{
-  const v=g[i];
-  const label=v?F[v[0]].c[v[1]]+" "+F[v[0]].n:at[i]?"Can grow: "+[...at[i]].join(", "):"Empty";
-  if (label===lastLabel[i]) return;
-  lastLabel[i]=label;
-  b.innerHTML=v?flower(...v):at[i]?sprout:"";
-  b.title=label;
-  b.setAttribute("aria-label",label);
- });
- const m=[];
- F.forEach((f,s)=>f.r.forEach(([x,y,z],k)=>{if(!r.found.has(s+"-"+k))m.push(`<li>${f.c[z]} ${f.n}: ${f.c[x]} + ${f.c[y]}</li>`)}));
- $("mt").textContent=m.length?`Recipes not yet covered: ${m.length}`:`All ${TOTAL_RECIPES} recipes are covered.`;
- $("miss").innerHTML=m.join("");
- try{localStorage.setItem("flowerPlan",JSON.stringify(g))}catch(e){}
+  const res=analyse();
+  at=res.at;foundSet=res.found;
+  cells.forEach((b,i)=>{
+    const v=g[i];
+    const label=v?`${F[v[0]].c[v[1]]} ${F[v[0]].n}`:at[i]?`Can grow: ${[...at[i]].join(", ")}`:"Empty";
+    b.innerHTML=v?flower(...v):at[i]?sprout:"";
+    b.title=label;b.setAttribute("aria-label",label);
+    b.classList.toggle("inspected",i===inspected);
+  });
+  renderSwatches();renderRecipes();updateSummary();
+  try{
+    localStorage.setItem("flowerPlan",JSON.stringify(g));
+    localStorage.setItem("flowerCounts",JSON.stringify(counts));
+  }catch(e){}
 }
 
-function load(){g=Array(N).fill(null);PLAN.forEach((p,n)=>p.split("/").forEach((row,y)=>[...row].forEach((c,x)=>{g[((n/4|0)*3+y)*W+(n%4)*4+x]=[BF[n],+c]})))}
-
-function swatches(){
- const s=sel?sel[0]:+$("sp").value;
- $("sw").innerHTML=F[s].c.map((n,c)=>`<button type="button" data-c="${c}" aria-pressed="${!!sel&&sel[1]==c}">${flower(s,c)}${n}</button>`).join("")+`<button type="button" data-c="x" aria-pressed="${!sel}">Eraser</button>`;
+function loadPreset(){
+  g=Array(N).fill(null);
+  PLAN.forEach((p,n)=>p.split("/").forEach((row,y)=>[...row].forEach((c,x)=>{g[((n/4|0)*3+y)*W+(n%4)*4+x]=[BF[n],+c]})));
 }
 
-$("sp").innerHTML=F.map((f,i)=>`<option value="${i}">${f.n}</option>`).join("");
-$("sp").onchange=e=>{sel=[+e.target.value,0];swatches()};
-$("sw").onclick=e=>{const b=e.target.closest("button");if(!b)return;sel=b.dataset.c=="x"?null:[+$("sp").value,+b.dataset.c];swatches()};
-
-let dragId=null, dragCell=null;
-
-function paint(b){
- const i=+b.dataset.i;
- if(!g[i]&&at[i]) $("info").textContent=b.title;
- g[i]=sel?[...sel]:null;
- draw();
+function plantPair(a,b){
+  for(let bed=0;bed<24;bed++){
+    const r0=(bed/4|0)*3, c0=(bed%4)*4;
+    const coords=[];
+    for(let y=0;y<2;y++)for(let x=0;x<3;x++)coords.push((r0+y)*W+(c0+x));
+    if(coords.every(idx=>!g[idx])){
+      const pat=[a,b,a,b,a,b];
+      pat.forEach((col,idx)=>{g[coords[idx]]=[speciesIdx,col];});
+      inspected=coords[0];
+      $("info").textContent=`Planted ${F[speciesIdx].c[a]} & ${F[speciesIdx].c[b]} in bed ${bed+1}.`;
+      draw();return;
+    }
+  }
+  $("info").textContent="No empty 2×3 bed left—clear a bed first.";
 }
 
-$("board").addEventListener("pointerdown", e=>{
- const b=e.target.closest(".c"); if(!b) return;
- if(e.pointerType==="mouse" && e.button!==0) return;
- const i=+b.dataset.i;
- // Touch/pen: first tap on a sprout cell just previews what can grow there.
- if(e.pointerType!=="mouse" && !g[i] && at[i] && $("info").textContent!==b.title){
-  $("info").textContent=b.title; return;
- }
- // Mouse/pen drag to paint; touch stays tap-to-paint so the page can still scroll.
- if(e.pointerType!=="touch"){
-  dragId=e.pointerId; dragCell=i;
-  try{ b.setPointerCapture(e.pointerId); }catch(err){}
- }
- paint(b);
+$("pickerBtn").addEventListener("click",e=>{
+  e.stopPropagation();
+  const open=$("speciesMenu").classList.toggle("open");
+  $("pickerBtn").setAttribute("aria-expanded",String(open));
+});
+$("speciesMenu").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-s]");if(!btn)return;
+  speciesIdx=+btn.dataset.s;colorIdx=0;eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
+  $("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");
+  renderPicker();draw();
+});
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".picker-wrap")){
+    $("speciesMenu").classList.remove("open");$("pickerBtn").setAttribute("aria-expanded","false");
+  }
 });
 
-addEventListener("pointermove", e=>{
- if(dragId===null || e.pointerId!==dragId) return;
- const under=document.elementFromPoint(e.clientX, e.clientY)?.closest(".c");
- if(!under) return;
- const i=+under.dataset.i;
- if(i!==dragCell){ dragCell=i; paint(under); }
+$("sw").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-c]");if(!btn)return;
+  colorIdx=+btn.dataset.c;eraseMode=false;
+  $("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");
+  renderSwatches();
+});
+$("toolSelect").addEventListener("click",()=>{eraseMode=false;$("toolSelect").setAttribute("aria-pressed","true");$("toolErase").setAttribute("aria-pressed","false");renderSwatches();});
+$("toolErase").addEventListener("click",()=>{eraseMode=true;$("toolSelect").setAttribute("aria-pressed","false");$("toolErase").setAttribute("aria-pressed","true");renderSwatches();});
+$("modeCustom").addEventListener("click",()=>{$("modeCustom").setAttribute("aria-pressed","true");$("modeOpt").setAttribute("aria-pressed","false");});
+$("modeOpt").addEventListener("click",()=>{$("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");buildOptimizedLayout();draw();});
+
+$("openInv").addEventListener("click",()=>{renderInventory();$("invOverlay").classList.add("open");});
+$("invClose").addEventListener("click",()=>$("invOverlay").classList.remove("open"));
+$("invOverlay").addEventListener("click",e=>{if(e.target===$("invOverlay"))$("invOverlay").classList.remove("open");});
+$("invBase6").addEventListener("click",()=>{F.forEach((fl,s)=>fl.c.forEach((_,c)=>{if(c<3)counts[`${s}-${c}`]=(counts[`${s}-${c}`]||0)+6;}));renderInventory();});
+$("invClear").addEventListener("click",()=>{Object.keys(counts).forEach(k=>counts[k]=0);renderInventory();});
+$("invBody").addEventListener("click",e=>{
+  const btn=e.target.closest("button[data-add]");if(!btn)return;
+  const key=btn.dataset.add, d=+btn.dataset.d;
+  counts[key]=Math.max(0,(counts[key]||0)+d);
+  const inp=$("invBody").querySelector(`input[data-qty="${key}"]`);
+  if(inp)inp.value=counts[key];
+});
+$("invBody").addEventListener("change",e=>{
+  const inp=e.target.closest("input[data-qty]");if(!inp)return;
+  counts[inp.dataset.qty]=Math.max(0,Math.floor(Number(inp.value)||0));
+  inp.value=counts[inp.dataset.qty];
+});
+$("invGenerate").addEventListener("click",()=>{
+  $("invOverlay").classList.remove("open");
+  $("modeOpt").setAttribute("aria-pressed","true");$("modeCustom").setAttribute("aria-pressed","false");
+  buildOptimizedLayout();draw();
 });
 
-function endDrag(e){ if(e.pointerId===dragId){ dragId=null; dragCell=null; } }
-addEventListener("pointerup", endDrag);
-addEventListener("pointercancel", endDrag);
+$("recipes").addEventListener("click",e=>{const btn=e.target.closest("button.add-btn");if(!btn||btn.disabled)return;plantPair(+btn.dataset.a,+btn.dataset.b);});
 
-$("board").addEventListener("pointerover", e=>{
- if(dragId!==null) return;
- const b=e.target.closest(".c"); if(b) $("info").textContent=b.title;
-});
-
-$("board").addEventListener("focusin", e=>{
- const b=e.target.closest(".c"); if(b) $("info").textContent=b.title;
-});
-
-// Keyboard activation fires click with detail === 0; pointer clicks are
-// already handled by pointerdown above.
-$("board").addEventListener("click", e=>{
- const b=e.target.closest(".c"); if(!b || e.detail!==0) return;
- const i=+b.dataset.i;
- if(!g[i] && at[i] && $("info").textContent!==b.title){ $("info").textContent=b.title; return; }
- paint(b);
-});
-
-$("reset").onclick=()=>{load();draw()};
-$("clear").onclick=()=>{g=Array(N).fill(null);draw()};
-
-function validSaved(s){
- return Array.isArray(s) && s.length===N && s.every(v =>
-  v===null ||
-  (Array.isArray(v) && v.length===2 &&
-   Number.isInteger(v[0]) && Number.isInteger(v[1]) &&
-   v[0]>=0 && v[0]<F.length &&
-   v[1]>=0 && v[1]<F[v[0]].c.length)
- );
+let painting=false;
+function paintCell(cell){
+  const i=+cell.dataset.i;
+  inspected=i;
+  if(!g[i]&&at[i])$("info").textContent=cell.title;
+  g[i]=eraseMode?null:[speciesIdx,colorIdx];
+  draw();
 }
+$("board").addEventListener("pointerdown",e=>{
+  const cell=e.target.closest(".c");if(!cell||e.button)return;
+  e.preventDefault();painting=true;paintCell(cell);
+});
+$("board").addEventListener("pointerover",e=>{
+  const cell=e.target.closest(".c");if(!cell)return;
+  if(painting)paintCell(cell);
+  else $("info").textContent=cell.title;
+});
+window.addEventListener("pointerup",()=>{painting=false;});
 
-load();
+$("reset").addEventListener("click",()=>{loadPreset();draw();});
+$("clear").addEventListener("click",()=>{g=Array(N).fill(null);inspected=null;draw();});
+
+loadPreset();
 try{
- const s=JSON.parse(localStorage.getItem("flowerPlan"));
- if(validSaved(s)) g=s;
+  const saved=JSON.parse(localStorage.getItem("flowerPlan"));
+  if(Array.isArray(saved)&&saved.length===N)g=saved;
+  const savedCounts=JSON.parse(localStorage.getItem("flowerCounts"));
+  if(savedCounts&&typeof savedCounts==="object")counts={...counts,...savedCounts};
 }catch(e){}
-swatches();
-draw();
+renderPicker();draw();
+})();
 </script>
 </body>
 </html>
